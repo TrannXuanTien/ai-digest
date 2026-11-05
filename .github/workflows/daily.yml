@@ -44,9 +44,9 @@ jobs:
           git diff --cached --quiet || git commit -m "Update digest state $(date -u +%F)"
           git push
 
-      - name: Deploy to Cloudflare Pages
+      # Cloudflare Pages is now part of Workers: wrangler.jsonc serves docs/ as static assets
+      - name: Deploy to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PROJECT: ${{ vars.CF_PAGES_PROJECT || 'ai-digest' }}
-        run: npx --yes wrangler pages deploy docs --project-name="$PROJECT" --branch=main --commit-dirty=true
+        run: npx --yes wrangler@4 deploy

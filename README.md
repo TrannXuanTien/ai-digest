@@ -20,7 +20,7 @@ If the embedding service is down it falls back to keyword matching; if the LLM i
 | `build.py` | The daily pipeline. `python build.py --selftest` checks your FPT key and model names. |
 | `digest/` | Fetchers, FPT client, ranking, page writer, and the web page (`digest/web/`). |
 | `data/state.json` | Memory of what was already seen and scored (created automatically). |
-| `.github/workflows/daily.yml` | Runs everything at 07:00 Vietnam time and deploys to Cloudflare Pages. |
+| `.github/workflows/daily.yml` | Runs everything at 07:00 Vietnam time and deploys to Cloudflare (Workers static assets, see `wrangler.jsonc`). |
 | `tests/` | Offline tests with a fake FPT server: `python tests/test_pipeline.py`. |
 
 ## Setup
@@ -41,16 +41,15 @@ python -m http.server -d docs    # open http://localhost:8000
 ### 3. GitHub
 Create a **private** repo and push this folder. Then **Settings -> Secrets and variables -> Actions**:
 - Secret `FPT_API_KEY`
-- Secret `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard -> My Profile -> API Tokens -> Create Token -> custom, permission *Account / Cloudflare Pages / Edit*)
+- Secret `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard -> My Profile -> API Tokens -> Create Token -> template *Edit Cloudflare Workers*)
 - Secret `CLOUDFLARE_ACCOUNT_ID` (shown in the Cloudflare dashboard)
-- Optional variable `CF_PAGES_PROJECT` if you do not name the project `ai-digest`
 
-### 4. Cloudflare Pages project (once)
-Create a Pages project named `ai-digest` using **Direct Upload** (dashboard -> Workers & Pages -> Create). Or from a terminal: `npx wrangler pages project create ai-digest --production-branch main`.
+### 4. First deploy (once)
+Cloudflare Pages is now part of Workers. From a terminal: `npx wrangler login`, then `python build.py` and `npx wrangler deploy`. The first deploy asks you to register a workers.dev subdomain; the site is then at `ai-digest.<subdomain>.workers.dev`.
 
 ### 5. Make it private for you and your friends (Cloudflare Access)
 Dashboard -> Zero Trust -> Access -> Applications -> *Add an application* -> Self-hosted:
-- Domain: your `ai-digest.pages.dev` address. Also cover the preview addresses (`*.ai-digest.pages.dev`) so older deployments are not public.
+- Easiest: Workers & Pages -> *ai-digest* -> Settings -> Domains & Routes -> `workers.dev` -> **Enable Cloudflare Access**, then edit the policy it creates. Also turn **Preview URLs** off on the same page so older versions are not public.
 - Policy: **Allow**, include **Emails** and list you and your friends.
 - Login method: One-time PIN (a code is emailed) or Google.
 
@@ -67,4 +66,4 @@ GitHub -> Actions -> *Daily AI digest* -> **Run workflow**. After that it runs e
 - **High impact:** edit the `landmarks` searches of an area in `areas.json` (Semantic Scholar syntax: `"quoted phrase"`, `|` for OR). `YEARS`, `PER_QUERY`, `MIN_CITES` and `BREAKTHROUGH_HOT` are at the top of `digest/landmarks.py`. An optional `S2_API_KEY` secret avoids Semantic Scholar's shared rate limit.
 
 ## Cost
-Embeddings: roughly 1,000-2,000 abstracts a day, about 0.4-0.7 million tokens. At the listed price of $0.022 (if that is per million tokens, please confirm on FPT) this is about a cent a day. The LLM reads at most 60 items (about 25,000 input tokens) a day. Cloudflare Pages and GitHub Actions stay within free limits for this size.
+Embeddings: roughly 1,000-2,000 abstracts a day, about 0.4-0.7 million tokens. At the listed price of $0.022 (if that is per million tokens, please confirm on FPT) this is about a cent a day. The LLM reads at most 60 items (about 25,000 input tokens) a day. Cloudflare Workers static assets and GitHub Actions stay within free limits for this size.
