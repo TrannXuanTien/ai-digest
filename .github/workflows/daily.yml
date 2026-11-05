@@ -1,0 +1,52 @@
+name: Daily AI digest
+
+on:
+  schedule:
+    - cron: "0 0 * * *"    # 00:00 UTC = 07:00 in Vietnam
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+permissions:
+  contents: write           # only used to save data/state.json
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build digest
+        env:
+          FPT_API_KEY: ${{ secrets.FPT_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}   # higher rate limit for the GitHub repo search
+          S2_API_KEY: ${{ secrets.S2_API_KEY }}   # optional: Semantic Scholar key for the weekly High impact search
+          # Optional overrides if your FPT account uses other names or paths:
+          # FPT_CHAT_MODEL: Llama-3.3-70B-Instruct
+          # FPT_EMBED_MODEL: multilingual-e5-large
+          # FPT_API_PREFIX: /v1
+        run: python build.py
+
+      # Save the memory of what was already scored, before deploying, so a deploy
+      # failure never causes the same items to be re-scored tomorrow.
+      - name: Save state
+        run: |
+          git config user.name "digest-bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || git commit -m "Update digest state $(date -u +%F)"
+          git push
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CF_PAGES_PROJECT || 'ai-digest' }}
+        run: npx --yes wrangler pages deploy docs --project-name="$PROJECT" --branch=main --commit-dirty=true

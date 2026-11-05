@@ -1,0 +1,95 @@
+{
+  "_help": "'landmarks' are Semantic Scholar searches (\"quoted phrase\", | for OR) whose most-cited recent results fill the High impact tab. Each AI area is described by a few 'queries'. Their embeddings are averaged into the area's vector; every paper is scored against it. 'keywords' are only used as a fallback if the embedding service is down. Add or edit areas freely; the page's buttons follow this file.",
+  "areas": [
+    {
+      "id": "llm", "name": "LLM",
+      "landmarks": ["\"large language model\" \"technical report\"", "\"open foundation\" | \"open language models\" | \"open-weight\"", "\"chain-of-thought\" reasoning \"language models\"", "\"mixture of experts\" \"language model\"", "\"long context\" \"language model\"", "(medical | clinical) \"large language model\""],
+      "queries": [
+        "large language model pretraining, scaling laws and model architectures",
+        "reasoning in language models, chain-of-thought and test-time compute",
+        "efficient LLM inference, quantization, long context and mixture of experts"
+      ],
+      "keywords": ["llm", "llms", "large language model", "language model", "gpt", "claude", "gemini", "llama", "mistral", "qwen", "deepseek", "transformer", "reasoning model", "chain-of-thought", "long context", "mixture of experts", "quantization", "tokenizer", "prompting"]
+    },
+    {
+      "id": "agents", "name": "Agents & Multi-agent",
+      "landmarks": ["\"LLM agents\" | \"language agents\" | \"LLM-based agents\"", "(\"tool use\" | \"tool learning\" | \"function calling\") \"language model\"", "\"multi-agent\" \"large language model\"", "\"software engineering\" agent \"language model\"", "\"GUI agent\" | \"web agent\" | \"computer use\""],
+      "queries": [
+        "LLM agents that plan, use tools and call functions to complete tasks",
+        "multi-agent systems where several language model agents collaborate, debate or coordinate",
+        "agent frameworks, Model Context Protocol, computer use agents and coding agents"
+      ],
+      "keywords": ["agent", "agents", "agentic", "multi-agent", "multiagent", "tool use", "tool calling", "function calling", "mcp", "model context protocol", "autogen", "crewai", "langgraph", "orchestration", "computer use", "swe-bench"]
+    },
+    {
+      "id": "rag", "name": "RAG & Retrieval",
+      "landmarks": ["\"retrieval-augmented generation\"", "\"graph rag\" | graphrag | \"graph retrieval-augmented\"", "(medical | clinical) \"retrieval-augmented generation\"", "\"text embedding\" | \"dense retrieval\" | reranking"],
+      "queries": [
+        "retrieval-augmented generation that grounds language models in external documents",
+        "dense retrieval, embeddings, reranking and vector search",
+        "knowledge graphs, chunking strategies and context engineering for question answering"
+      ],
+      "keywords": ["rag", "retrieval-augmented", "retrieval augmented", "retrieval", "retriever", "reranker", "reranking", "embedding", "embeddings", "vector database", "vector search", "knowledge graph", "graphrag", "chunking", "context engineering"]
+    },
+    {
+      "id": "finetune", "name": "Fine-tuning",
+      "landmarks": ["(\"parameter-efficient fine-tuning\" | LoRA) \"language model\"", "\"instruction tuning\" \"language models\"", "\"direct preference optimization\" | \"preference optimization\"", "distillation \"large language model\""],
+      "queries": [
+        "fine-tuning language models with supervised data, instruction tuning and LoRA adapters",
+        "parameter-efficient fine-tuning, distillation and post-training recipes",
+        "preference optimization and alignment training of language models"
+      ],
+      "keywords": ["fine-tuning", "fine-tune", "finetuning", "fine tuning", "lora", "qlora", "peft", "instruction tuning", "sft", "distillation", "post-training", "adapter", "alignment", "continual learning"]
+    },
+    {
+      "id": "eval", "name": "Evaluation",
+      "landmarks": ["benchmark \"evaluating large language models\"", "\"LLM-as-a-judge\" | \"LLM as a judge\"", "hallucination \"large language models\"", "\"code generation\" benchmark"],
+      "queries": [
+        "benchmarks and evaluation methods for large language models",
+        "LLM-as-a-judge, hallucination detection and measuring model reliability",
+        "data contamination, leaderboards and robust evaluation of AI systems"
+      ],
+      "keywords": ["evaluation", "evals", "eval", "benchmark", "benchmarks", "llm-as-a-judge", "llm as a judge", "hallucination", "hallucinations", "leaderboard", "red teaming", "red-teaming", "robustness", "contamination"]
+    },
+    {
+      "id": "rl", "name": "Reinforcement Learning",
+      "landmarks": ["\"reinforcement learning\" reasoning \"large language models\"", "\"verifiable rewards\" | GRPO", "\"reward model\" | RLHF \"human feedback\""],
+      "queries": [
+        "reinforcement learning for language models with verifiable rewards, GRPO and PPO",
+        "reward modeling and learning from human feedback",
+        "policy optimization, exploration and sample-efficient reinforcement learning"
+      ],
+      "keywords": ["reinforcement learning", "rlhf", "rlvr", "rlaif", "grpo", "ppo", "dpo", "reward model", "reward modeling", "policy gradient", "verifiable rewards"]
+    },
+    {
+      "id": "aieng", "name": "AI Engineering",
+      "landmarks": ["(\"serving\" | \"inference\") throughput \"large language model\"", "quantization \"large language models\"", "\"speculative decoding\"", "\"KV cache\""],
+      "queries": [
+        "building and deploying LLM applications in production: serving, latency and cost",
+        "LLM observability, guardrails, structured outputs and evaluation pipelines for applications",
+        "open-source tooling and systems for training and serving large models"
+      ],
+      "keywords": ["ai engineering", "ai engineer", "llmops", "mlops", "production", "deployment", "serving", "vllm", "observability", "guardrails", "open-source", "open source", "latency", "cost optimization", "structured output"]
+    },
+    {
+      "id": "vision", "name": "Vision & Multimodal",
+      "landmarks": ["\"vision-language model\" | \"multimodal large language model\"", "\"visual instruction tuning\"", "\"text-to-image\" diffusion", "\"video generation\" diffusion"],
+      "queries": [
+        "vision-language models and multimodal large language models",
+        "image and video generation, diffusion models and visual understanding",
+        "computer vision for detection, segmentation and 3D perception"
+      ],
+      "keywords": ["vision-language", "multimodal", "vlm", "diffusion", "image generation", "video generation", "segmentation", "object detection", "computer vision", "3d"]
+    },
+    {
+      "id": "safety", "name": "Safety & Alignment",
+      "landmarks": ["jailbreak \"large language models\"", "alignment \"large language models\" safety", "\"sparse autoencoders\" | \"mechanistic interpretability\"", "\"red teaming\" language models"],
+      "queries": [
+        "AI safety, alignment and controlling the behaviour of advanced models",
+        "jailbreaks, adversarial attacks and defenses for language models",
+        "interpretability and mechanistic understanding of neural networks"
+      ],
+      "keywords": ["safety", "alignment", "jailbreak", "adversarial", "interpretability", "mechanistic", "red teaming", "misalignment", "oversight"]
+    }
+  ]
+}

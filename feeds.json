@@ -1,0 +1,60 @@
+{
+  "_help": "reader: arxiv | hf_papers | hn | rss | github.  type (what the site's 'post type' buttons filter on): research | blog | newsletter | magazine | community | repo.  keep_top = max items kept per run from this source (by best relevance).  min_rel = minimum relevance percentile (0-100) to keep an item; use a high value for broad journals and magazines where most content is not about AI.  mentions=true means arXiv links found inside this source's posts count as a 'curator noticed it' signal.  dated=\"seen\" is for feeds without dates or that list papers weeks after publication: items are dated the day they first appear and remembered for a year so they never come back.",
+  "sources": [
+    {
+      "id": "arxiv", "name": "arXiv", "type": "research", "reader": "arxiv",
+      "categories": ["cs.CL", "cs.AI", "cs.LG", "cs.MA", "cs.IR", "cs.SE", "cs.CV"],
+      "window_hours": 48, "page_size": 200, "max_results": 4000,
+      "keep_top": 150
+    },
+    { "id": "hf-papers", "name": "Hugging Face Papers", "type": "research", "reader": "hf_papers", "days": 3, "keep_top": 60 },
+    { "id": "acl", "name": "ACL Anthology", "type": "research", "reader": "rss", "url": "https://aclanthology.org/papers/index.xml", "min_rel": 60, "keep_top": 25 },
+    { "id": "jmlr", "name": "JMLR", "type": "research", "reader": "rss", "url": "https://www.jmlr.org/jmlr.xml", "dated": "seen", "min_rel": 50, "keep_top": 5 },
+    { "id": "jair", "name": "JAIR", "type": "research", "reader": "rss", "url": "https://www.jair.org/index.php/jair/gateway/plugin/WebFeedGatewayPlugin/atom", "dated": "seen", "keep_top": 3 },
+    { "id": "ieee-tpami", "name": "IEEE TPAMI", "type": "research", "reader": "rss", "url": "https://ieeexplore.ieee.org/rss/TOC34.XML", "dated": "seen", "min_rel": 60, "keep_top": 5 },
+    { "id": "ieee-tnnls", "name": "IEEE TNNLS", "type": "research", "reader": "rss", "url": "https://ieeexplore.ieee.org/rss/TOC5962385.XML", "dated": "seen", "min_rel": 60, "keep_top": 5 },
+    { "id": "nature", "name": "Nature", "type": "research", "reader": "rss", "url": "https://www.nature.com/nature.rss", "min_rel": 85, "keep_top": 5 },
+    { "id": "nature-mi", "name": "Nature Machine Intelligence", "type": "research", "reader": "rss", "url": "https://www.nature.com/natmachintell.rss", "keep_top": 8 },
+    { "id": "science", "name": "Science", "type": "research", "reader": "rss", "url": "https://www.science.org/action/showFeed?type=etoc&feed=rss&jc=science", "min_rel": 90, "keep_top": 3 },
+    { "id": "plos-one", "name": "PLOS ONE", "type": "research", "reader": "rss", "url": "https://journals.plos.org/plosone/feed/atom", "min_rel": 90, "keep_top": 5 },
+    { "id": "plos-dh", "name": "PLOS Digital Health", "type": "research", "reader": "rss", "url": "https://journals.plos.org/digitalhealth/feed/atom", "min_rel": 60, "keep_top": 5 },
+
+    { "id": "hn", "name": "Hacker News", "type": "community", "reader": "hn", "min_rel": 92, "keep_top": 10 },
+
+    { "id": "github", "name": "GitHub (new & rising)", "type": "repo", "reader": "github",
+      "topics": ["llm", "large-language-models", "ai-agents", "rag", "mcp", "generative-ai", "machine-learning", "deep-learning"],
+      "days": 10, "min_stars": 100, "keep_top": 15 },
+
+    { "id": "import-ai", "name": "Import AI", "type": "newsletter", "reader": "rss", "url": "https://importai.substack.com/feed", "mentions": true },
+    { "id": "interconnects", "name": "Interconnects", "type": "newsletter", "reader": "rss", "url": "https://www.interconnects.ai/feed", "mentions": true },
+    { "id": "latent-space", "name": "Latent Space", "type": "newsletter", "reader": "rss", "url": "https://www.latent.space/feed", "mentions": true },
+    { "id": "ahead-of-ai", "name": "Ahead of AI", "type": "newsletter", "reader": "rss", "url": "https://magazine.sebastianraschka.com/feed", "mentions": true },
+
+    { "id": "openai", "name": "OpenAI", "type": "blog", "reader": "rss", "url": "https://openai.com/news/rss.xml", "min_rel": 50 },
+    { "id": "deepmind", "name": "Google DeepMind", "type": "blog", "reader": "rss", "url": "https://deepmind.google/blog/rss.xml", "min_rel": 50, "mentions": true },
+    { "id": "google-research", "name": "Google Research", "type": "blog", "reader": "rss", "url": "https://research.google/blog/rss/", "min_rel": 50, "mentions": true },
+    { "id": "msr", "name": "Microsoft Research", "type": "blog", "reader": "rss", "url": "https://www.microsoft.com/en-us/research/feed/", "min_rel": 60, "mentions": true },
+    { "id": "bair", "name": "Berkeley AI Research", "type": "blog", "reader": "rss", "url": "https://bair.berkeley.edu/blog/feed.xml", "mentions": true },
+    { "id": "hf-blog", "name": "Hugging Face Blog", "type": "blog", "reader": "rss", "url": "https://huggingface.co/blog/feed.xml", "min_rel": 60, "mentions": true },
+    { "id": "pytorch", "name": "PyTorch Blog", "type": "blog", "reader": "rss", "url": "https://pytorch.org/blog/feed.xml", "min_rel": 50 },
+    { "id": "nvidia", "name": "NVIDIA Technical Blog", "type": "blog", "reader": "rss", "url": "https://developer.nvidia.com/blog/feed", "min_rel": 80, "keep_top": 5 },
+    { "id": "aws-ml", "name": "AWS Machine Learning Blog", "type": "blog", "reader": "rss", "url": "https://aws.amazon.com/blogs/machine-learning/feed/", "min_rel": 75, "keep_top": 5 },
+    { "id": "karpathy", "name": "Andrej Karpathy", "type": "blog", "reader": "rss", "url": "https://karpathy.bearblog.dev/feed/" },
+    { "id": "simon-willison", "name": "Simon Willison", "type": "blog", "reader": "rss", "url": "https://simonwillison.net/atom/everything/", "min_rel": 70, "mentions": true },
+    { "id": "lilian-weng", "name": "Lilian Weng", "type": "blog", "reader": "rss", "url": "https://lilianweng.github.io/index.xml", "mentions": true },
+    { "id": "eugene-yan", "name": "Eugene Yan", "type": "blog", "reader": "rss", "url": "https://eugeneyan.com/rss/" },
+    { "id": "hamel-husain", "name": "Hamel Husain", "type": "blog", "reader": "rss", "url": "https://hamel.dev/index.xml" },
+    { "id": "chip-huyen", "name": "Chip Huyen", "type": "blog", "reader": "rss", "url": "https://huyenchip.com/feed.xml" },
+
+    { "id": "mit-tr", "name": "MIT Technology Review", "type": "magazine", "reader": "rss", "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed", "min_rel": 70 },
+    { "id": "ieee-spectrum", "name": "IEEE Spectrum", "type": "magazine", "reader": "rss", "url": "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss", "min_rel": 60 },
+    { "id": "nyt-ai", "name": "The New York Times", "type": "magazine", "reader": "rss", "url": "https://www.nytimes.com/svc/collections/v1/publish/https://www.nytimes.com/spotlight/artificial-intelligence/rss.xml", "min_rel": 60 },
+    { "id": "wired-ai", "name": "Wired", "type": "magazine", "reader": "rss", "url": "https://www.wired.com/feed/tag/ai/latest/rss", "min_rel": 70 },
+    { "id": "ars-ai", "name": "Ars Technica", "type": "magazine", "reader": "rss", "url": "https://arstechnica.com/ai/feed/", "min_rel": 70 },
+    { "id": "verge-ai", "name": "The Verge", "type": "magazine", "reader": "rss", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "min_rel": 75 },
+    { "id": "techcrunch-ai", "name": "TechCrunch AI", "type": "magazine", "reader": "rss", "url": "https://techcrunch.com/category/artificial-intelligence/feed/", "min_rel": 75 },
+    { "id": "the-decoder", "name": "The Decoder", "type": "magazine", "reader": "rss", "url": "https://the-decoder.com/feed/", "min_rel": 70 },
+    { "id": "quanta", "name": "Quanta Magazine", "type": "magazine", "reader": "rss", "url": "https://www.quantamagazine.org/feed/", "min_rel": 85, "keep_top": 2 },
+    { "id": "the-gradient", "name": "The Gradient", "type": "magazine", "reader": "rss", "url": "https://thegradient.pub/rss/" }
+  ]
+}

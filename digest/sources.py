@@ -1,0 +1,171 @@
+"""Source readers.  Each reader returns (items, signals).
+
+item   = {id, title, url, date, text, mentions, cats, comment, hf}
+signal = {item_id: {"up": hf upvotes, "st": github stars, "hn": hacker news points}}
+
+Only feeds and public APIs are used: no page scraping, no PDF downloads.
+"""
+import json
+import os
+import time
+import urllib.parse
+import xml.etree.ElementTree as ET
+from datetime import timedelta
+
+from .util import arxiv_ids, child_text, clip, fetch, item_key, local, parse_date, strip_html
+
+TEXT_CHARS = 1800   # abstract text kept for embedding (the embedding model reads at most 512 tokens)
+
+
+def read_rss(src, now):
+    root = ET.fromstring(fetch(src["url"]))
+    items = []
+    for el in root.iter():
+        if local(el.tag) not in ("item", "entry"):
+            continue
+        link = child_text(el, "link")
+        if not link:  # Atom: <link href="..."/>
+            for c in el:
+                if local(c.tag) == "link" and c.get("href") and c.get("rel") in (None, "alternate"):
+                    link = c.get("href")
+                    break
+        title = strip_html(child_text(el, "title"))
+        if not title or not link:
+            continue
+        raw = " ".join((c.text or "") for c in el
+                       if local(c.tag) in ("description", "summary", "content", "encoded"))
+        items.append({
+            "id": item_key(link),
+            "title": title,
+            "url": link,
+            "date": parse_date(child_text(el, "pubDate", "published", "updated", "date")) or now,
+            "text": clip(strip_html(raw), TEXT_CHARS),
+            "mentions": arxiv_ids(raw),
+        })
+    return items, {}
+
+
+def read_arxiv(src, now):
+    """One windowed, paginated query: every new paper in the chosen categories."""
+    cats = " OR ".join(f"cat:{c}" for c in src["categories"])
+    fmt = "%Y%m%d%H%M"
+    start = now - timedelta(hours=src.get("window_hours", 48))
+    query = f"({cats}) AND submittedDate:[{start.strftime(fmt)} TO {now.strftime(fmt)}]"
+    page, cap, offset, items = src.get("page_size", 200), src.get("max_results", 4000), 0, []
+    while offset < cap:
+        params = urllib.parse.urlencode({
+            "search_query": query, "sortBy": "submittedDate", "sortOrder": "descending",
+            "start": offset, "max_results": page})
+        root = ET.fromstring(fetch("https://export.arxiv.org/api/query?" + params, timeout=90))
+        entries = [e for e in root if local(e.tag) == "entry"]
+        for e in entries:
+            ids = arxiv_ids(child_text(e, "id"))
+            if not ids:
+                continue
+            aid = ids[0]
+            items.append({
+                "id": "arxiv:" + aid,
+                "title": strip_html(child_text(e, "title")),
+                "url": f"https://arxiv.org/abs/{aid}",
+                "date": parse_date(child_text(e, "published")) or now,
+                "text": clip(strip_html(child_text(e, "summary")), TEXT_CHARS),
+                "cats": [c.get("term") for c in e if local(c.tag) == "category" and c.get("term")][:3],
+                "comment": clip(strip_html(child_text(e, "comment")), 120),
+                "mentions": [],
+            })
+        if len(entries) < page:
+            break
+        offset += page
+        time.sleep(3)   # arXiv asks for one request every ~3 seconds
+    return items, {}
+
+
+def read_hf(src, now):
+    """Hugging Face daily papers: community upvotes and linked GitHub repo stars."""
+    items, signals, ok = [], {}, 0
+    for d in range(src.get("days", 3)):
+        day = (now - timedelta(days=d)).strftime("%Y-%m-%d")
+        try:
+            rows = json.loads(fetch(f"https://huggingface.co/api/daily_papers?date={day}"))
+        except Exception:
+            continue
+        ok += 1
+        for row in rows:
+            p = row.get("paper") or {}
+            aid = p.get("id")
+            if not aid:
+                continue
+            key = "arxiv:" + aid
+            signals[key] = {"up": int(p.get("upvotes") or 0), "st": int(p.get("githubStars") or 0)}
+            items.append({
+                "id": key,
+                "title": strip_html(p.get("title") or row.get("title") or ""),
+                "url": f"https://arxiv.org/abs/{aid}",
+                "hf": f"https://huggingface.co/papers/{aid}",
+                "date": parse_date(p.get("publishedAt") or row.get("publishedAt")) or now,
+                "text": clip(strip_html(p.get("summary") or row.get("summary") or ""), TEXT_CHARS),
+                "mentions": [],
+            })
+    if not ok:
+        raise RuntimeError("no daily_papers response")
+    return items, signals
+
+
+def read_hn(src, now):
+    """Front-page stories as 'community' items, plus points on stories that link to arXiv."""
+    data = json.loads(fetch("https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=60"))
+    items = []
+    for h in data.get("hits", []):
+        title = h.get("title") or ""
+        url = h.get("url") or f"https://news.ycombinator.com/item?id={h.get('objectID')}"
+        if title:
+            items.append({"id": item_key(url), "title": title, "url": url,
+                          "date": parse_date(h.get("created_at")) or now, "text": "", "mentions": []})
+    signals = {}
+    try:
+        since = int((now - timedelta(days=3)).timestamp())
+        q = urllib.parse.urlencode({
+            "query": "arxiv.org", "tags": "story",
+            "numericFilters": f"created_at_i>{since},points>3", "hitsPerPage": 100})
+        for h in json.loads(fetch("https://hn.algolia.com/api/v1/search_by_date?" + q)).get("hits", []):
+            for aid in arxiv_ids(h.get("url") or ""):
+                s = signals.setdefault("arxiv:" + aid, {})
+                s["hn"] = max(s.get("hn", 0), int(h.get("points") or 0))
+    except Exception:
+        pass   # signals are a bonus; never fail the source over them
+    return items, signals
+
+
+def read_github(src, now):
+    """New repositories on AI topics that are already gathering stars (GitHub search API)."""
+    headers = {"Accept": "application/vnd.github+json"}
+    if os.environ.get("GITHUB_TOKEN"):   # optional: lifts the search limit from 10 to 30 calls a minute
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    since = (now - timedelta(days=src.get("days", 10))).strftime("%Y-%m-%d")
+    items, signals, ok = {}, {}, 0
+    for topic in src["topics"]:
+        q = urllib.parse.urlencode({
+            "q": f"topic:{topic} created:>={since} stars:>={src.get('min_stars', 100)}",
+            "sort": "stars", "order": "desc", "per_page": src.get("per_topic", 30)})
+        try:
+            data = json.loads(fetch("https://api.github.com/search/repositories?" + q, headers=headers))
+        except Exception:
+            continue
+        ok += 1
+        for r in data.get("items", []):
+            key = item_key(r["html_url"])
+            signals[key] = {"st": int(r.get("stargazers_count") or 0)}
+            items[key] = {
+                "id": key,
+                "title": r["full_name"] + (": " + clip(r["description"], 140) if r.get("description") else ""),
+                "url": r["html_url"],
+                "date": parse_date(r.get("created_at")) or now,
+                "text": clip(" ".join([r.get("description") or "", "Topics:", *r.get("topics", [])]), TEXT_CHARS),
+                "mentions": [],
+            }
+    if not ok:
+        raise RuntimeError("no GitHub search response")
+    return list(items.values()), signals
+
+
+READERS = {"rss": read_rss, "arxiv": read_arxiv, "hf_papers": read_hf, "hn": read_hn, "github": read_github}
