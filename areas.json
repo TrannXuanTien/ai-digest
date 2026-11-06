@@ -90,6 +90,17 @@
         "interpretability and mechanistic understanding of neural networks"
       ],
       "keywords": ["safety", "alignment", "jailbreak", "adversarial", "interpretability", "mechanistic", "red teaming", "misalignment", "oversight"]
+    },
+    {
+      "id": "medical", "name": "Medical AI",
+      "landmarks": ["(medical | clinical) \"large language model\"", "(\"medical question answering\" | \"medical benchmark\" | \"clinical knowledge\") \"language models\"", "\"foundation model\" (pathology | radiology | clinical | biomedical)", "\"medical image segmentation\" | \"medical imaging\" \"foundation model\"", "\"electronic health records\" | \"clinical notes\" language model", "\"retrieval-augmented\" (medicine | medical | clinical | healthcare) \"language models\"", "(medical | clinical) (\"graph rag\" | \"knowledge graph\") \"language model\""],
+      "queries": [
+        "AI and large language models for medicine, clinical decision support, diagnosis and medical question answering",
+        "deep learning for medical imaging: radiology, pathology and medical image segmentation",
+        "electronic health records, clinical notes, biomedical text mining and health informatics",
+        "AI for public and global health, epidemiology, digital health and patient care"
+      ],
+      "keywords": ["medical", "medicine", "clinical", "clinician", "patient", "healthcare", "health care", "hospital", "radiology", "pathology", "medical imaging", "ehr", "electronic health record", "diagnosis", "diagnostic", "biomedical", "disease", "public health", "global health", "epidemiology", "mental health", "digital health"]
     }
   ]
 }

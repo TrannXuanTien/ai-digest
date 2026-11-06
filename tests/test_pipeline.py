@@ -24,6 +24,7 @@ from digest import rank, sources  # noqa: E402
 from digest.fpt import FPT, FPTError, selftest  # noqa: E402
 
 NOW = datetime(2026, 11, 5, 3, 0, tzinfo=timezone.utc)
+AREAS = json.loads((ROOT / "areas.json").read_text())["areas"]
 
 # ---------------------------------------------------------------- fake FPT server
 GROUPS = [["retrieval", "rerank", "augmented", "rag"], ["agent", "tool", "multi-agent"],
@@ -245,11 +246,11 @@ def main():
         assert "s2:low" not in marks, "papers under the citation minimum are not high impact"
         assert marks["arxiv:2611.00003"]["via"] == "breakthrough", "a MUST READ becomes a permanent breakthrough"
         s2_calls = len(S2_CALLS)
-        assert s2_calls == sum(len(a["landmarks"]) for a in json.loads((ROOT / "areas.json").read_text())["areas"])
+        assert s2_calls == sum(len(a["landmarks"]) for a in AREAS)
         unscored = [v for v in state.values() if v["sig"] is None]
         assert unscored and all(v["tries"] == 1 for v in unscored[:1]), "garbage batch should leave retries"
         assert Fake.stats["bad_prefix"] == 0 and Fake.stats["bad_auth"] == 0, Fake.stats
-        assert Fake.stats["query_inputs"] == 27, Fake.stats       # 9 areas x 3 queries
+        assert Fake.stats["query_inputs"] == sum(len(a["queries"]) for a in AREAS), Fake.stats   # embedded once per run
         print("run 1 OK:", res["items"], "items,", res["scored"], "scored, unscored:", len(unscored))
 
         # ---- run 2: same data, nothing new to embed; unscored items get their retry ----
@@ -270,7 +271,7 @@ def main():
         assert "</script><script>alert" not in html, "feed text must not break out of the data block"
         assert (docs / "_headers").exists() and "noindex" in (docs / "_headers").read_text()
         assert {t["id"] for t in pool["types"]} == {"research", "blog", "newsletter", "magazine", "community", "repo"}
-        assert len(pool["areas"]) == 9 and pool["items"]
+        assert len(pool["areas"]) == len(AREAS) and pool["items"]
         assert {m["id"] for m in pool["landmarks"]} >= {"arxiv:2408.04187", "arxiv:2611.00003"}
         print("page OK:", len(html) // 1024, "KB html")
 
@@ -279,6 +280,15 @@ def main():
                            capture_output=True, text=True)
         print(r.stdout.strip())
         assert r.returncode == 0, r.stderr
+
+        # ---- an area added after the refresh is searched at once, and only once ----
+        areas_new = AREAS + [{"id": "newarea", "name": "New", "queries": ["retrieval augmented rag"],
+                              "keywords": ["rag"], "landmarks": ["\"graph rag\""]}]
+        (root / "areas.json").write_text(json.dumps({"areas": areas_new}))
+        for minutes in (10, 15):
+            build.run(root, NOW + timedelta(minutes=minutes), fpt, log=lambda *a: None)
+        assert len(S2_CALLS) == s2_calls + 1, "only the new area is searched, and not again"
+        (root / "areas.json").write_text(json.dumps({"areas": AREAS}))
 
         # ---- a month later: daily items are gone, high-impact papers stay ----
         build.run(root, NOW + timedelta(days=30), fpt, log=lambda *a: None)

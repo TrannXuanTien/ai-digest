@@ -214,9 +214,16 @@ def run(root, now, fpt, log=print):
     # ---- 7. high impact: most-cited recent papers per area (weekly) + every MUST READ; never removed ----
     marks = state.setdefault("landmarks", {})
     last = state.get("landmarks_at")
+    fits = landmark_fits(fpt, areas, area_vecs) if fpt else None
+    searched = state.setdefault("landmark_areas", sorted({a for m in marks.values() for a in m["areas"]}))
     if not last or age_days(last, now) >= LANDMARK_REFRESH_DAYS:
-        if landmarks.refresh(marks, areas, now, landmark_fits(fpt, areas, area_vecs) if fpt else None, log):
+        todo = areas
+    else:   # an area added since the last refresh gets its papers now, not next week
+        todo = [a for a in areas if a.get("landmarks") and a["id"] not in searched]
+    if todo and landmarks.refresh(marks, todo, now, fits, log):
+        if todo is areas:
             state["landmarks_at"] = now.isoformat()
+        searched[:] = sorted(set(searched) | {a["id"] for a in todo})
     landmarks.promote(marks, items, today)
 
     # ---- 8. tidy, save, publish ----
