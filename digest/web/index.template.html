@@ -5,29 +5,35 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>AI Reading Digest</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M30 13l4.6 12.4L47 30l-12.4 4.6L30 47l-4.6-12.4L13 30l12.4-4.6z' fill='%23fff'/%3E%3Cpath d='M48 9l1.8 4.2L54 15l-4.2 1.8L48 21l-1.8-4.2L42 15l4.2-1.8z' fill='%23fff' opacity='.85'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#4f46e5">
 <script>try{var t=localStorage.getItem("aidigest.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root{
   --bg:#f4f3ee;--panel:#fff;--panel2:#faf9f5;--ink:#18181b;--ink2:#3f3f46;--mut:#71717a;--line:#e5e3db;--line2:#d6d3c8;
-  --acc:#4f46e5;--accfg:#fff;--accsoft:#eef0ff;--must:#c2410c;--mustsoft:#fff1e7;--gold:#a16207;--goldsoft:#fdf5df;
+  --acc:#4f46e5;--accfg:#fff;--accsoft:#eef0ff;--must:#c2410c;--mustsoft:#fff1e7;--gold:#a16207;--goldsoft:#fdf5df;--badgefg:#fff;
   --t-research:#2563eb;--t-blog:#059669;--t-newsletter:#7c3aed;--t-magazine:#b45309;--t-community:#ea580c;--t-repo:#475569;
   --shadow:0 1px 2px rgba(24,24,27,.04),0 6px 20px rgba(24,24,27,.05);
 }
 :root[data-theme="dark"]{
   --bg:#0e1014;--panel:#161920;--panel2:#1b1f28;--ink:#ebecf0;--ink2:#c3c6d0;--mut:#8b909c;--line:#252a35;--line2:#323846;
-  --acc:#8f96ff;--accfg:#0e1020;--accsoft:#1e2242;--must:#ff8f57;--mustsoft:#2c1b12;--gold:#e5b558;--goldsoft:#2a2314;
+  --acc:#8f96ff;--accfg:#0e1020;--accsoft:#1e2242;--must:#ff8f57;--mustsoft:#2c1b12;--gold:#e5b558;--goldsoft:#2a2314;--badgefg:#1a1206;
   --t-research:#6ea2ff;--t-blog:#3fcf9b;--t-newsletter:#b393ff;--t-magazine:#f0b247;--t-community:#ff9a5c;--t-repo:#a3b1c6;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0e1014;--panel:#161920;--panel2:#1b1f28;--ink:#ebecf0;--ink2:#c3c6d0;--mut:#8b909c;--line:#252a35;--line2:#323846;
-  --acc:#8f96ff;--accfg:#0e1020;--accsoft:#1e2242;--must:#ff8f57;--mustsoft:#2c1b12;--gold:#e5b558;--goldsoft:#2a2314;
+  --acc:#8f96ff;--accfg:#0e1020;--accsoft:#1e2242;--must:#ff8f57;--mustsoft:#2c1b12;--gold:#e5b558;--goldsoft:#2a2314;--badgefg:#1a1206;
   --t-research:#6ea2ff;--t-blog:#3fcf9b;--t-newsletter:#b393ff;--t-magazine:#f0b247;--t-community:#ff9a5c;--t-repo:#a3b1c6;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1100px 520px at 8% -8%,color-mix(in srgb,var(--acc) 11%,transparent),transparent 62%),
+    radial-gradient(900px 460px at 100% -4%,color-mix(in srgb,var(--t-newsletter) 9%,transparent),transparent 60%),var(--bg);
+  background-attachment:fixed;min-height:100vh}
+.ico{width:1em;height:1em;flex:none;vertical-align:-.13em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button{font:inherit;color:inherit}
 a{color:inherit}
 
@@ -35,7 +41,7 @@ a{color:inherit}
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top-in{max-width:1440px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:14px}
 .brand{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--t-newsletter));display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;flex:none}
+.logo{width:36px;height:36px;flex:none;filter:drop-shadow(0 3px 8px color-mix(in srgb,var(--acc) 35%,transparent))}
 h1{font-size:1.08rem;margin:0;letter-spacing:-.01em}
 .sub{color:var(--mut);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn{border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:6px 12px;font-size:.84rem;cursor:pointer}
@@ -71,7 +77,7 @@ details.grp[open] summary::before{transform:rotate(90deg)}
 
 /* ---- tabs ---- */
 .tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px;overflow-x:auto}
-.tab{flex:1;white-space:nowrap;background:none;border:0;border-radius:9px;padding:8px 12px;color:var(--mut);cursor:pointer;font-weight:500;font-size:.9rem}
+.tab{flex:1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;border-radius:9px;padding:8px 12px;color:var(--mut);cursor:pointer;font-weight:500;font-size:.9rem}
 .tab:hover{color:var(--ink)}
 .tab[aria-selected="true"]{background:var(--acc);color:var(--accfg);font-weight:600}
 .intro{color:var(--mut);font-size:.86rem;margin:4px 2px 14px}
@@ -79,15 +85,37 @@ input[type=search]{width:100%;padding:11px 14px;border:1px solid var(--line2);bo
 input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 .banner{background:var(--mustsoft);color:var(--must);border-radius:10px;padding:9px 13px;font-size:.85rem;margin-bottom:12px}
 
+/* ---- welcome banner ---- */
+.hero{position:relative;overflow:hidden;border-radius:16px;padding:18px 22px;margin-bottom:14px;border:1px solid var(--line);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--acc) 14%,var(--panel)),color-mix(in srgb,var(--t-newsletter) 10%,var(--panel)) 60%,var(--panel))}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(color-mix(in srgb,var(--acc) 30%,transparent) 1px,transparent 1.4px);background-size:16px 16px;
+  -webkit-mask-image:linear-gradient(90deg,transparent 35%,#000);mask-image:linear-gradient(90deg,transparent 35%,#000)}
+.hero .spark{position:absolute;right:18px;top:50%;transform:translateY(-50%);width:84px;height:84px;color:var(--acc);opacity:.16;stroke-width:1.4}
+.greet{font-size:1.28rem;font-weight:700;letter-spacing:-.01em;position:relative}
+.hdate{color:var(--ink2);font-size:.86rem;margin-top:1px;position:relative}
+.hstats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;position:relative}
+.hstat{display:inline-flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--panel) 80%,transparent);border:1px solid var(--line);
+  border-radius:999px;padding:4px 12px;font-size:.82rem;color:var(--ink2)}
+.hstat b{color:var(--ink);font-variant-numeric:tabular-nums}
+.hstat .ico{color:var(--c,var(--acc))}
+
 /* ---- cards ---- */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 18px 13px;margin-bottom:12px;box-shadow:var(--shadow);transition:border-color .15s}
-.card:hover{border-color:var(--line2)}
-.card.must{border-left:4px solid var(--must)}
-.card.mark{border-left:4px solid var(--gold)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 18px 13px;margin-bottom:12px;box-shadow:var(--shadow);
+  transition:border-color .15s,transform .15s,box-shadow .15s}
+.card:hover{border-color:var(--line2);transform:translateY(-1px);box-shadow:var(--shadow),0 10px 28px color-mix(in srgb,var(--acc) 9%,transparent)}
+.card.must{border-left:4px solid var(--must);background:linear-gradient(100deg,var(--mustsoft),var(--panel) 42%)}
+.card.mark{border-left:4px solid var(--gold);background:linear-gradient(100deg,var(--goldsoft),var(--panel) 42%)}
+.kind,.badge{display:inline-flex;align-items:center;gap:4px}
+.rank{font-weight:800;font-size:.7rem;border-radius:6px;padding:2px 7px;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent)}
+.panel h2 .ico{color:var(--acc);font-size:.95rem}
+.sec .ico{color:var(--gold)}
+.foot-note{max-width:1440px;margin:0 auto;padding:0 24px 34px;color:var(--mut);font-size:.8rem;text-align:center}
+.foot-note .ico{color:var(--acc)}
 .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;color:var(--mut)}
 .kind{font-weight:700;font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:6px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
-.badge{font-weight:800;font-size:.66rem;letter-spacing:.07em;padding:2px 8px;border-radius:6px;background:var(--must);color:#fff}
-.badge.gold{background:var(--gold);color:#fff}
+.badge{font-weight:800;font-size:.66rem;letter-spacing:.07em;padding:2px 8px;border-radius:6px;background:var(--must);color:var(--badgefg)}
+.badge.gold{background:var(--gold);color:var(--badgefg)}
 .spacer{flex:1}
 .score{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
 .meter{width:42px;height:5px;border-radius:9px;background:var(--line);overflow:hidden}
@@ -140,7 +168,7 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 <header class="top">
   <div class="top-in">
     <div class="brand">
-      <div class="logo" aria-hidden="true">AI</div>
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M30 13l4.6 12.4L47 30l-12.4 4.6L30 47l-4.6-12.4L13 30l12.4-4.6z" fill="#fff"/><path d="M48 9l1.8 4.2L54 15l-4.2 1.8L48 21l-1.8-4.2L42 15l4.2-1.8z" fill="#fff" opacity=".85"/></svg>
       <div style="min-width:0"><h1>AI Reading Digest</h1><div class="sub" id="sub"></div></div>
     </div>
     <button class="btn only-narrow" id="filtersBtn" type="button" aria-expanded="false" aria-controls="side">Filters</button>
@@ -151,15 +179,15 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 <div class="shell">
   <aside class="side" id="side" aria-label="Filters">
     <section class="panel">
-      <h2><span class="grow">Your interests</span><button class="link" id="areasAll" type="button">all</button><button class="link" id="areasNone" type="button">none</button></h2>
+      <h2><span data-icon="sparkle"></span><span class="grow">Your interests</span><button class="link" id="areasAll" type="button">all</button><button class="link" id="areasNone" type="button">none</button></h2>
       <div id="areas"></div>
     </section>
     <section class="panel">
-      <h2>Post types</h2>
+      <h2><span data-icon="layers"></span>Post types</h2>
       <div id="types"></div>
     </section>
     <section class="panel">
-      <h2><span class="grow">Sources</span><button class="link" id="srcAll" type="button">all</button><button class="link" id="srcNone" type="button">none</button></h2>
+      <h2><span data-icon="rss"></span><span class="grow">Sources</span><button class="link" id="srcAll" type="button">all</button><button class="link" id="srcNone" type="button">none</button></h2>
       <div id="sources"></div>
     </section>
     <p class="hint">Your choices are saved in this browser.</p>
@@ -167,11 +195,17 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 
   <main>
     <div id="banner"></div>
+    <section class="hero" aria-label="Today at a glance">
+      <div class="greet" id="greet"></div>
+      <div class="hdate" id="hdate"></div>
+      <div class="hstats" id="hstats"></div>
+      <span data-icon="sparkle" data-class="spark"></span>
+    </section>
     <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" type="button" data-tab="today">Today</button>
-      <button class="tab" role="tab" type="button" data-tab="rising">Rising</button>
-      <button class="tab" role="tab" type="button" data-tab="impact">High impact</button>
-      <button class="tab" role="tab" type="button" data-tab="search">Search</button>
+      <button class="tab" role="tab" type="button" data-tab="today"><span data-icon="sun"></span>Today</button>
+      <button class="tab" role="tab" type="button" data-tab="rising"><span data-icon="flame"></span>Rising</button>
+      <button class="tab" role="tab" type="button" data-tab="impact"><span data-icon="trophy"></span>High impact</button>
+      <button class="tab" role="tab" type="button" data-tab="search"><span data-icon="search"></span>Search</button>
     </nav>
     <p class="intro" id="intro"></p>
     <input type="search" id="q" placeholder="Search titles and abstracts…" autocomplete="off" hidden>
@@ -179,15 +213,16 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
   </main>
 
   <aside class="rail" aria-label="Summary">
-    <section class="panel"><h2>Today's must reads</h2><ol class="mustlist" id="mustList"></ol></section>
-    <section class="panel"><h2>In the digest</h2><div id="stats"></div></section>
+    <section class="panel"><h2><span data-icon="bolt"></span>Today's must reads</h2><ol class="mustlist" id="mustList"></ol></section>
+    <section class="panel"><h2><span data-icon="chart"></span>In the digest</h2><div id="stats"></div></section>
     <section class="panel">
-      <h2>How it's ranked</h2>
+      <h2><span data-icon="scale"></span>How it's ranked</h2>
       <p>Each item is matched by meaning to your interests, graded by an LLM for significance, and boosted by community attention.</p>
       <div class="formula">0.45 × relevance<br>+ 0.35 × significance<br>+ 0.20 × hotness</div>
     </section>
   </aside>
 </div>
+<footer class="foot-note"><span data-icon="sparkle"></span> Refreshed every morning at 07:00 · every link opens the original source</footer>
 <script id="pool" type="application/json">__POOL_JSON__</script>
 <script src="app.js"></script>
 </body>

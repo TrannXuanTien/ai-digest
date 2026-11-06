@@ -139,13 +139,45 @@
   const typeColor = (k) => "var(--t-" + k + ", var(--mut))";
   const SHORT = { research: "Research", blog: "Blog", newsletter: "Newsletter", magazine: "News", community: "Community", repo: "Repo" };
 
+  // small line icons (24x24, stroked with the current text colour)
+  const ICONS = {
+    research: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",
+    blog: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+    newsletter: "M4 6h16v12H4zM4 7l8 6 8-6",
+    magazine: "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4",
+    community: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
+    repo: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
+    sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+    layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+    rss: "M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14M6 18h.01",
+    sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+    flame: "M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-3 .5 1.5 1.5 2 2 2 0-3-1-5 1-8z",
+    trophy: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4",
+    search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+    bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+    chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+    scale: "M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z",
+    book: "M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5",
+  };
+  function icon(name, cls) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("class", "ico" + (cls ? " " + cls : ""));
+    s.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", ICONS[name] || ICONS.sparkle);
+    s.appendChild(p);
+    return s;
+  }
+
   // ---------- left column ----------
-  function option(label, pressed, count, onClick, color) {
+  function option(label, pressed, count, onClick, color, ic) {
     const b = el("button", "opt");
     b.type = "button";
     b.setAttribute("aria-pressed", pressed ? "true" : "false");
     b.appendChild(el("span", "box"));
-    if (color) { const d = el("span", "dot"); d.style.background = color; b.appendChild(d); }
+    if (ic) { const i = icon(ic); i.style.color = color; b.appendChild(i); }
+    else if (color) { const d = el("span", "dot"); d.style.background = color; b.appendChild(d); }
     b.appendChild(el("span", "lbl", label));
     if (count != null) b.appendChild(el("span", "n", String(count)));
     b.addEventListener("click", onClick);
@@ -165,7 +197,7 @@
     types.replaceChildren();
     for (const t of pool.types) {
       const n = pool.items.filter((it) => it.k === t.id).length;
-      types.appendChild(option(t.label, prefs.types.indexOf(t.id) >= 0, n, () => { toggle(prefs.types, t.id); changed(); }, typeColor(t.id)));
+      types.appendChild(option(t.label, prefs.types.indexOf(t.id) >= 0, n, () => { toggle(prefs.types, t.id); changed(); }, typeColor(t.id), t.id));
     }
     // sources grouped by post type, each group collapsible
     const box = $("sources");
@@ -225,8 +257,13 @@
     const it = x.it;
     const root = el("article", "card" + (x.must ? " must" : ""));
     const r1 = el("div", "row1");
-    if (x.must) r1.appendChild(el("span", "badge", "MUST READ"));
+    if (x.must) {
+      const b = el("span", "badge", "MUST READ");
+      b.prepend(icon("bolt"));
+      r1.appendChild(b);
+    }
     const kind = el("span", "kind", SHORT[it.k] || it.k);
+    kind.prepend(icon(it.k));
     kind.style.setProperty("--c", typeColor(it.k));
     r1.append(kind, el("span", null, (srcOf[it.s] || {}).name || it.s), el("span", null, "·"), el("span", null, fmtAge(it)),
       el("span", "spacer"));
@@ -256,10 +293,13 @@
     return root;
   }
 
-  function markCard(m) {
+  function markCard(m, rank) {
     const root = el("article", "card mark");
     const r1 = el("div", "row1");
-    r1.appendChild(el("span", "badge gold", m.via === "breakthrough" ? "BREAKTHROUGH" : "HIGH IMPACT"));
+    if (rank != null && rank < 3 && m.via !== "breakthrough") r1.appendChild(el("span", "rank", "#" + (rank + 1)));
+    const badge = el("span", "badge gold", m.via === "breakthrough" ? "BREAKTHROUGH" : "HIGH IMPACT");
+    badge.prepend(icon(m.via === "breakthrough" ? "bolt" : "trophy"));
+    r1.appendChild(badge);
     const where = m.via === "breakthrough" ? ((srcOf[m.s] || {}).name || "") : m.v;
     if (where) r1.appendChild(el("span", null, where));
     if (m.y) r1.append(el("span", null, "·"), el("span", null, String(m.y)));
@@ -296,10 +336,13 @@
       const h = el("div", "sec");
       h.id = "sec-" + g.a.id;
       h.style.scrollMarginTop = "86px";
-      h.append(el("h2", null, g.a.name), el("span", null, g.rows.length + " papers"));
+      const h2 = el("h2", null, " " + g.a.name);
+      h2.prepend(icon("trophy"));
+      h.append(h2, el("span", null, g.rows.length + " papers"));
       list.appendChild(h);
       const all = expanded[g.a.id];
-      for (const m of all ? g.rows : g.rows.slice(0, IMPACT_SHOWN)) list.appendChild(markCard(m));
+      const cited = g.rows.filter((m) => m.via !== "breakthrough");
+      for (const m of all ? g.rows : g.rows.slice(0, IMPACT_SHOWN)) list.appendChild(markCard(m, cited.indexOf(m)));
       if (g.rows.length > IMPACT_SHOWN) {
         const b = el("button", "btn more", all ? "Show fewer" : "Show all " + g.rows.length + " in " + g.a.name);
         b.type = "button";
@@ -384,8 +427,32 @@
     $("themeBtn").textContent = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" }[t];
   }
 
+  function renderHero() {
+    const now = new Date(), h = now.getHours();
+    $("greet").textContent = (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") +
+      " — here's your AI reading";
+    $("hdate").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const today = prefs.areas.length ? rankToday(pool.items, prefs, now.getTime()) : [];
+    const fresh = pool.items.filter((it) => ageDays(it, now.getTime()) <= 1).length;
+    const stats = [
+      ["sun", fresh, "new in the last day", "var(--acc)"],
+      ["bolt", today.filter((x) => x.must).length, "must reads for you", "var(--must)"],
+      ["trophy", marks.length, "high-impact papers", "var(--gold)"],
+      ["rss", pool.sources.length, "sources", "var(--t-blog)"],
+    ];
+    const box = $("hstats");
+    box.replaceChildren();
+    for (const [ic, n, label, c] of stats) {
+      const s = el("span", "hstat");
+      s.style.setProperty("--c", c);
+      s.append(icon(ic), el("b", null, String(n)), document.createTextNode(label));
+      box.appendChild(s);
+    }
+  }
+
   function renderAll() {
     renderPrefs();
+    renderHero();
     renderList();
     renderRail();
     document.querySelectorAll(".tab").forEach((t) =>
@@ -394,6 +461,7 @@
 
   function init() {
     prefs = loadPrefs();
+    document.querySelectorAll("[data-icon]").forEach((s) => s.replaceWith(icon(s.dataset.icon, s.dataset.class)));
     renderHeader();
     applyTheme(theme());
     $("themeBtn").addEventListener("click", () => {
