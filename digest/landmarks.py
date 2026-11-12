@@ -1,25 +1,21 @@
-"""High-impact papers: the most-cited recent work in each area, plus every daily MUST READ.
+"""High-impact papers: the most-cited recent work in each area, plus every hot MUST READ.
 
-Each area in areas.json lists a few 'landmarks' searches (Semantic Scholar syntax: "quoted phrases",
-| for OR). Every LANDMARK_REFRESH_DAYS the most-cited matches since YEARS back are added and the
-citation counts of known ones are updated. Nothing is ever removed.
+Each area in areas.json lists a few 'landmarks' searches of titles and abstracts in OpenAlex
+("quoted phrases", OR, AND, parentheses; no commas). Every LANDMARK_REFRESH_DAYS the most-cited
+articles in core journals since YEARS back are added and the citation counts of known ones are
+updated. Nothing is ever removed.
 """
-import json
-import os
 import re
 import time
-import urllib.parse
 from datetime import datetime
 
-from .util import clip, fetch, strip_html
+from . import openalex
+from .util import clip
 
-API = "https://api.semanticscholar.org/graph/v1/paper/search/bulk"
-FIELDS = "title,abstract,year,venue,citationCount,externalIds,url"
 YEARS = 3          # "recent": published this many years back or later
 PER_QUERY = 5      # most-cited papers taken from each search
 MIN_CITES = 100    # below this a paper is not (yet) high impact
 SNIPPET = 320
-BREAKTHROUGH_HOT = 50   # a MUST READ also needs this much community attention (0-100) to be kept forever
 
 
 def _norm(title):
@@ -27,66 +23,59 @@ def _norm(title):
 
 
 def search(query, year_from):
-    headers = {"x-api-key": os.environ["S2_API_KEY"]} if os.environ.get("S2_API_KEY") else {}
-    q = urllib.parse.urlencode({"query": query, "sort": "citationCount:desc",
-                                "year": f"{year_from}-", "fields": FIELDS})
-    data = json.loads(fetch(f"{API}?{q}", headers=headers, retries=4))
-    out = []
-    for p in data.get("data") or []:
-        if p.get("title") and (p.get("citationCount") or 0) >= MIN_CITES:
-            out.append(p)
-        if len(out) >= PER_QUERY:
-            break
-    return out
+    flt = {"title_and_abstract.search": query, "from_publication_date": f"{year_from}-01-01",
+           "type": "article", "primary_location.source.is_core": "true"}
+    found = map(openalex.paper, openalex.works(flt, sort="cited_by_count:desc", max_results=PER_QUERY))
+    return [p for p in found if p["title"] and p["cit"] >= MIN_CITES]
 
 
 def refresh(landmarks, areas, now, fits=None, log=print):
-    """Adds new high-impact papers and updates citations. Returns how many searches answered.
+    """Adds new high-impact papers and updates citations. Returns the ids of areas whose searches all answered.
 
     fits(found) -> [bool]: optional check that each (area id, paper) really belongs to that area;
     keyword search alone lets a very cited paper that merely mentions a term into every area.
     """
-    found, ok = [], 0
+    found, ok, done = [], 0, set()
     for a in areas:
+        failed = False
         for query in a.get("landmarks", []):
             try:
                 found += [(a["id"], p) for p in search(query, now.year - YEARS)]
                 ok += 1
             except Exception as e:   # one failed search must not stop the rest
+                failed = True
                 log(f"  landmark search failed ({query}): {type(e).__name__}: {e}")
-            time.sleep(1.2)   # Semantic Scholar's shared public rate limit
+            time.sleep(0.2)   # stay well under OpenAlex's 10 requests a second
+        if not failed:
+            done.add(a["id"])
     if found and fits:
         found = [f for f, good in zip(found, fits(found)) if good]
 
     by_title = {_norm(v["t"]): k for k, v in landmarks.items()}
     today, added = now.strftime("%Y-%m-%d"), 0
     for area, p in found:
-        aid = (p.get("externalIds") or {}).get("ArXiv")
-        key = "arxiv:" + aid if aid else "s2:" + p["paperId"]
-        key = by_title.get(_norm(p["title"]), key)   # the same paper indexed twice
+        key = by_title.get(_norm(p["title"]), p["id"])   # the same paper indexed twice
         cur = landmarks.get(key)
         if cur is None:
             cur = landmarks[key] = {
-                "id": key, "t": strip_html(p["title"]),
-                "u": f"https://arxiv.org/abs/{aid}" if aid else p.get("url") or "",
-                "y": p.get("year"), "v": p.get("venue") or "", "areas": [], "via": "cited",
-                "sn": clip(strip_html(p.get("abstract") or ""), SNIPPET), "added": today}
+                "id": key, "t": p["title"], "u": p["url"], "y": p["year"], "v": p["venue"],
+                "areas": [], "via": "cited", "sn": clip(p["abstract"], SNIPPET), "added": today}
             by_title[_norm(cur["t"])] = key
             added += 1
-        cur["cit"] = max(cur.get("cit", 0), int(p.get("citationCount") or 0))
+        cur["cit"] = max(cur.get("cit", 0), p["cit"])
         if area not in cur["areas"]:
             cur["areas"].append(area)
     log(f"  landmarks: {ok} searches, {added} added, {len(landmarks)} total")
-    return ok
+    return done
 
 
 def promote(landmarks, items, today):
-    """A MUST READ that the community confirms becomes a permanent 'breakthrough'.
+    """A MUST READ that is also hot becomes a permanent 'breakthrough'.
 
     Runs every day over the whole pool, so a paper whose attention grows later is still promoted.
     """
     for it in items.values():
-        if not it.get("must") or it.get("hot", 0) < BREAKTHROUGH_HOT or it["id"] in landmarks:
+        if not it.get("must") or not it.get("hot") or it["id"] in landmarks:
             continue
         rel = it.get("rel") or {}
         top = sorted((k for k in rel if rel[k] >= 80), key=lambda k: rel[k], reverse=True)[:2]

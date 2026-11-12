@@ -1,9 +1,9 @@
 {
-  "_help": "'landmarks' are Semantic Scholar searches (\"quoted phrase\", | for OR) whose most-cited recent results fill the High impact tab. Each AI area is described by a few 'queries'. Their embeddings are averaged into the area's vector; every paper is scored against it. 'keywords' are only used as a fallback if the embedding service is down. Add or edit areas freely; the page's buttons follow this file.",
+  "_help": "Areas come in two groups: 'topic' (AI methods) and 'field' (where AI is applied); the page shows them as two lists. Each area is described by a few 'queries'. Their embeddings are averaged into the area's vector; every item is scored against it. 'landmarks' are OpenAlex title-and-abstract searches (\"quoted phrase\", OR, AND, parentheses, no commas) whose most-cited recent articles in core journals fill the High impact tab. 'keywords' are only used as a fallback if the embedding service is down. Add or edit areas freely; the page's buttons follow this file.",
   "areas": [
     {
-      "id": "llm", "name": "LLM",
-      "landmarks": ["\"large language model\" \"technical report\"", "\"open foundation\" | \"open language models\" | \"open-weight\"", "\"chain-of-thought\" reasoning \"language models\"", "\"mixture of experts\" \"language model\"", "\"long context\" \"language model\"", "(medical | clinical) \"large language model\""],
+      "id": "llm", "name": "LLM", "group": "topic",
+      "landmarks": ["\"large language model\" \"technical report\"", "\"open foundation\" OR \"open language models\" OR \"open-weight\"", "\"chain-of-thought\" reasoning \"language models\"", "\"mixture of experts\" \"language model\"", "\"long context\" \"language model\"", "(medical OR clinical) \"large language model\""],
       "queries": [
         "large language model pretraining, scaling laws and model architectures",
         "reasoning in language models, chain-of-thought and test-time compute",
@@ -12,8 +12,8 @@
       "keywords": ["llm", "llms", "large language model", "language model", "gpt", "claude", "gemini", "llama", "mistral", "qwen", "deepseek", "transformer", "reasoning model", "chain-of-thought", "long context", "mixture of experts", "quantization", "tokenizer", "prompting"]
     },
     {
-      "id": "agents", "name": "Agents & Multi-agent",
-      "landmarks": ["\"LLM agents\" | \"language agents\" | \"LLM-based agents\"", "(\"tool use\" | \"tool learning\" | \"function calling\") \"language model\"", "\"multi-agent\" \"large language model\"", "\"software engineering\" agent \"language model\"", "\"GUI agent\" | \"web agent\" | \"computer use\""],
+      "id": "agents", "name": "Agents & Multi-agent", "group": "topic",
+      "landmarks": ["\"LLM agents\" OR \"language agents\" OR \"LLM-based agents\"", "(\"tool use\" OR \"tool learning\" OR \"function calling\") \"language model\"", "\"multi-agent\" \"large language model\"", "\"software engineering\" agent \"language model\"", "\"GUI agent\" OR \"web agent\" OR \"computer use\""],
       "queries": [
         "LLM agents that plan, use tools and call functions to complete tasks",
         "multi-agent systems where several language model agents collaborate, debate or coordinate",
@@ -22,8 +22,8 @@
       "keywords": ["agent", "agents", "agentic", "multi-agent", "multiagent", "tool use", "tool calling", "function calling", "mcp", "model context protocol", "autogen", "crewai", "langgraph", "orchestration", "computer use", "swe-bench"]
     },
     {
-      "id": "rag", "name": "RAG & Retrieval",
-      "landmarks": ["\"retrieval-augmented generation\"", "\"graph rag\" | graphrag | \"graph retrieval-augmented\"", "(medical | clinical) \"retrieval-augmented generation\"", "\"text embedding\" | \"dense retrieval\" | reranking"],
+      "id": "rag", "name": "RAG & Retrieval", "group": "topic",
+      "landmarks": ["\"retrieval-augmented generation\"", "\"graph rag\" OR graphrag OR \"graph retrieval-augmented\"", "(medical OR clinical) \"retrieval-augmented generation\"", "\"text embedding\" OR \"dense retrieval\" OR reranking"],
       "queries": [
         "retrieval-augmented generation that grounds language models in external documents",
         "dense retrieval, embeddings, reranking and vector search",
@@ -32,8 +32,8 @@
       "keywords": ["rag", "retrieval-augmented", "retrieval augmented", "retrieval", "retriever", "reranker", "reranking", "embedding", "embeddings", "vector database", "vector search", "knowledge graph", "graphrag", "chunking", "context engineering"]
     },
     {
-      "id": "finetune", "name": "Fine-tuning",
-      "landmarks": ["(\"parameter-efficient fine-tuning\" | LoRA) \"language model\"", "\"instruction tuning\" \"language models\"", "\"direct preference optimization\" | \"preference optimization\"", "distillation \"large language model\""],
+      "id": "finetune", "name": "Fine-tuning", "group": "topic",
+      "landmarks": ["(\"parameter-efficient fine-tuning\" OR LoRA) \"language model\"", "\"instruction tuning\" \"language models\"", "\"direct preference optimization\" OR \"preference optimization\"", "distillation \"large language model\""],
       "queries": [
         "fine-tuning language models with supervised data, instruction tuning and LoRA adapters",
         "parameter-efficient fine-tuning, distillation and post-training recipes",
@@ -42,8 +42,8 @@
       "keywords": ["fine-tuning", "fine-tune", "finetuning", "fine tuning", "lora", "qlora", "peft", "instruction tuning", "sft", "distillation", "post-training", "adapter", "alignment", "continual learning"]
     },
     {
-      "id": "eval", "name": "Evaluation",
-      "landmarks": ["benchmark \"evaluating large language models\"", "\"LLM-as-a-judge\" | \"LLM as a judge\"", "hallucination \"large language models\"", "\"code generation\" benchmark"],
+      "id": "eval", "name": "Evaluation", "group": "topic",
+      "landmarks": ["benchmark \"evaluating large language models\"", "\"LLM-as-a-judge\" OR \"LLM as a judge\"", "hallucination \"large language models\"", "\"code generation\" benchmark"],
       "queries": [
         "benchmarks and evaluation methods for large language models",
         "LLM-as-a-judge, hallucination detection and measuring model reliability",
@@ -52,8 +52,8 @@
       "keywords": ["evaluation", "evals", "eval", "benchmark", "benchmarks", "llm-as-a-judge", "llm as a judge", "hallucination", "hallucinations", "leaderboard", "red teaming", "red-teaming", "robustness", "contamination"]
     },
     {
-      "id": "rl", "name": "Reinforcement Learning",
-      "landmarks": ["\"reinforcement learning\" reasoning \"large language models\"", "\"verifiable rewards\" | GRPO", "\"reward model\" | RLHF \"human feedback\""],
+      "id": "rl", "name": "Reinforcement Learning", "group": "topic",
+      "landmarks": ["\"reinforcement learning\" reasoning \"large language models\"", "\"verifiable rewards\" OR GRPO", "\"reward model\" OR RLHF \"human feedback\""],
       "queries": [
         "reinforcement learning for language models with verifiable rewards, GRPO and PPO",
         "reward modeling and learning from human feedback",
@@ -62,8 +62,8 @@
       "keywords": ["reinforcement learning", "rlhf", "rlvr", "rlaif", "grpo", "ppo", "dpo", "reward model", "reward modeling", "policy gradient", "verifiable rewards"]
     },
     {
-      "id": "aieng", "name": "AI Engineering",
-      "landmarks": ["(\"serving\" | \"inference\") throughput \"large language model\"", "quantization \"large language models\"", "\"speculative decoding\"", "\"KV cache\""],
+      "id": "aieng", "name": "AI Engineering", "group": "topic",
+      "landmarks": ["(\"serving\" OR \"inference\") throughput \"large language model\"", "quantization \"large language models\"", "\"speculative decoding\"", "\"KV cache\""],
       "queries": [
         "building and deploying LLM applications in production: serving, latency and cost",
         "LLM observability, guardrails, structured outputs and evaluation pipelines for applications",
@@ -72,8 +72,8 @@
       "keywords": ["ai engineering", "ai engineer", "llmops", "mlops", "production", "deployment", "serving", "vllm", "observability", "guardrails", "open-source", "open source", "latency", "cost optimization", "structured output"]
     },
     {
-      "id": "vision", "name": "Vision & Multimodal",
-      "landmarks": ["\"vision-language model\" | \"multimodal large language model\"", "\"visual instruction tuning\"", "\"text-to-image\" diffusion", "\"video generation\" diffusion"],
+      "id": "vision", "name": "Vision & Multimodal", "group": "topic",
+      "landmarks": ["\"vision-language model\" OR \"multimodal large language model\"", "\"visual instruction tuning\"", "\"text-to-image\" diffusion", "\"video generation\" diffusion"],
       "queries": [
         "vision-language models and multimodal large language models",
         "image and video generation, diffusion models and visual understanding",
@@ -82,8 +82,8 @@
       "keywords": ["vision-language", "multimodal", "vlm", "diffusion", "image generation", "video generation", "segmentation", "object detection", "computer vision", "3d"]
     },
     {
-      "id": "safety", "name": "Safety & Alignment",
-      "landmarks": ["jailbreak \"large language models\"", "alignment \"large language models\" safety", "\"sparse autoencoders\" | \"mechanistic interpretability\"", "\"red teaming\" language models"],
+      "id": "safety", "name": "Safety & Alignment", "group": "topic",
+      "landmarks": ["jailbreak \"large language models\"", "alignment \"large language models\" safety", "\"sparse autoencoders\" OR \"mechanistic interpretability\"", "\"red teaming\" language models"],
       "queries": [
         "AI safety, alignment and controlling the behaviour of advanced models",
         "jailbreaks, adversarial attacks and defenses for language models",
@@ -92,8 +92,8 @@
       "keywords": ["safety", "alignment", "jailbreak", "adversarial", "interpretability", "mechanistic", "red teaming", "misalignment", "oversight"]
     },
     {
-      "id": "medical", "name": "Medical AI",
-      "landmarks": ["(medical | clinical) \"large language model\"", "(\"medical question answering\" | \"medical benchmark\" | \"clinical knowledge\") \"language models\"", "\"foundation model\" (pathology | radiology | clinical | biomedical)", "\"medical image segmentation\" | \"medical imaging\" \"foundation model\"", "\"electronic health records\" | \"clinical notes\" language model", "\"retrieval-augmented\" (medicine | medical | clinical | healthcare) \"language models\"", "(medical | clinical) (\"graph rag\" | \"knowledge graph\") \"language model\""],
+      "id": "medical", "name": "Health & medicine", "group": "field",
+      "landmarks": ["(medical OR clinical) \"large language model\"", "(\"medical question answering\" OR \"medical benchmark\" OR \"clinical knowledge\") \"language models\"", "\"foundation model\" (pathology OR radiology OR clinical OR biomedical)", "\"medical image segmentation\" OR \"medical imaging\" \"foundation model\"", "\"electronic health records\" OR \"clinical notes\" language model", "\"retrieval-augmented\" (medicine OR medical OR clinical OR healthcare) \"language models\"", "(medical OR clinical) (\"graph rag\" OR \"knowledge graph\") \"language model\""],
       "queries": [
         "AI and large language models for medicine, clinical decision support, diagnosis and medical question answering",
         "deep learning for medical imaging: radiology, pathology and medical image segmentation",
@@ -101,6 +101,97 @@
         "AI for public and global health, epidemiology, digital health and patient care"
       ],
       "keywords": ["medical", "medicine", "clinical", "clinician", "patient", "healthcare", "health care", "hospital", "radiology", "pathology", "medical imaging", "ehr", "electronic health record", "diagnosis", "diagnostic", "biomedical", "disease", "public health", "global health", "epidemiology", "mental health", "digital health"]
+    },
+    {
+      "id": "manufacturing", "name": "Manufacturing & production", "group": "field",
+      "landmarks": ["\"predictive maintenance\" AND (\"deep learning\" OR \"machine learning\")", "(\"smart manufacturing\" OR \"Industry 4.0\") AND \"artificial intelligence\"", "\"fault diagnosis\" AND \"deep learning\"", "\"digital twin\" AND (\"machine learning\" OR \"artificial intelligence\")", "(\"large language model\" OR \"generative AI\") AND manufacturing"],
+      "queries": [
+        "artificial intelligence and machine learning in manufacturing, smart factories and Industry 4.0",
+        "predictive maintenance, fault diagnosis and condition monitoring of machines with deep learning",
+        "AI for production planning, scheduling, quality inspection and defect detection",
+        "digital twins and data-driven optimization of industrial and supply chain processes"
+      ],
+      "keywords": ["manufacturing", "industry 4.0", "smart factory", "predictive maintenance", "fault diagnosis", "condition monitoring", "defect detection", "quality inspection", "digital twin", "production scheduling", "supply chain", "industrial"]
+    },
+    {
+      "id": "robotics", "name": "Robotics", "group": "field",
+      "landmarks": ["\"robot learning\" OR \"robotic manipulation\"", "(\"vision-language-action\" OR \"embodied AI\") AND robot", "\"reinforcement learning\" AND (locomotion OR \"legged robot\")", "(\"large language model\" OR \"foundation model\") AND robot"],
+      "queries": [
+        "robot learning, robot manipulation and grasping with deep learning and reinforcement learning",
+        "embodied AI, vision-language-action models and foundation models for robots",
+        "autonomous navigation, legged locomotion and drones controlled by learned policies"
+      ],
+      "keywords": ["robot", "robots", "robotic", "robotics", "manipulation", "grasping", "embodied", "humanoid", "locomotion", "vision-language-action", "drone", "sim-to-real"]
+    },
+    {
+      "id": "business", "name": "Business & finance", "group": "field",
+      "landmarks": ["\"artificial intelligence\" AND (business OR organizations) AND adoption", "(\"machine learning\" OR \"deep learning\") AND (\"stock prediction\" OR \"credit risk\" OR \"fraud detection\")", "(\"generative AI\" OR \"large language model\") AND (business OR finance OR marketing)", "\"decision support\" AND \"artificial intelligence\""],
+      "queries": [
+        "artificial intelligence in business, management decision making and enterprise information systems",
+        "machine learning for finance: stock prediction, credit risk, fraud detection and algorithmic trading",
+        "generative AI and large language models adopted in organizations, marketing and customer service"
+      ],
+      "keywords": ["business", "enterprise", "finance", "financial", "fintech", "credit risk", "fraud detection", "stock", "trading", "marketing", "customer", "information systems", "decision support", "e-commerce"]
+    },
+    {
+      "id": "education", "name": "Education", "group": "field",
+      "landmarks": ["(\"generative AI\" OR ChatGPT OR \"large language model\") AND (education OR students)", "\"intelligent tutoring\" OR \"artificial intelligence in education\"", "\"learning analytics\" AND \"machine learning\"", "\"student performance\" AND prediction AND \"machine learning\""],
+      "queries": [
+        "artificial intelligence in education, intelligent tutoring systems and personalized learning",
+        "generative AI and ChatGPT used by students and teachers in schools and universities",
+        "learning analytics and predicting student performance with machine learning"
+      ],
+      "keywords": ["education", "educational", "student", "students", "teacher", "teaching", "learning analytics", "tutoring", "classroom", "university", "chatgpt", "assessment"]
+    },
+    {
+      "id": "energy", "name": "Climate & energy", "group": "field",
+      "landmarks": ["(\"load forecasting\" OR \"renewable energy\") AND \"deep learning\"", "\"machine learning\" AND (battery OR \"state of health\")", "(\"weather forecasting\" OR \"climate model\") AND (\"deep learning\" OR \"machine learning\")", "\"smart grid\" AND (\"reinforcement learning\" OR \"deep learning\")"],
+      "queries": [
+        "machine learning for energy systems: power grids, load forecasting and renewable energy",
+        "AI for batteries, electric vehicles charging and building energy management",
+        "deep learning for weather forecasting, climate modelling and carbon emissions"
+      ],
+      "keywords": ["energy", "power grid", "smart grid", "load forecasting", "renewable", "solar", "wind power", "battery", "climate", "weather forecasting", "carbon", "emissions"]
+    },
+    {
+      "id": "agriculture", "name": "Agriculture & food", "group": "field",
+      "landmarks": ["(\"precision agriculture\" OR \"smart farming\") AND \"artificial intelligence\"", "(\"plant disease\" OR \"crop disease\") AND \"deep learning\"", "\"yield prediction\" AND \"machine learning\"", "(livestock OR \"food quality\") AND \"deep learning\""],
+      "queries": [
+        "artificial intelligence in agriculture, precision farming and smart agriculture",
+        "deep learning for crop disease detection, plant phenotyping and yield prediction from images",
+        "machine learning for food quality, livestock monitoring and agricultural robots"
+      ],
+      "keywords": ["agriculture", "agricultural", "crop", "crops", "farming", "plant disease", "yield prediction", "livestock", "food", "precision agriculture", "weed", "remote sensing"]
+    },
+    {
+      "id": "transport", "name": "Transportation & mobility", "group": "field",
+      "landmarks": ["\"autonomous driving\" AND (\"deep learning\" OR \"end-to-end\")", "\"traffic flow prediction\" OR \"traffic forecasting\"", "\"trajectory prediction\" AND (vehicles OR pedestrians)", "\"vehicle routing\" AND (\"reinforcement learning\" OR \"deep learning\")"],
+      "queries": [
+        "autonomous driving, perception and motion planning for self-driving cars",
+        "deep learning for traffic flow prediction and intelligent transportation systems",
+        "AI for logistics, vehicle routing, ride-hailing and urban mobility"
+      ],
+      "keywords": ["autonomous driving", "self-driving", "autonomous vehicle", "traffic", "transportation", "trajectory prediction", "vehicle routing", "logistics", "mobility", "lidar"]
+    },
+    {
+      "id": "science", "name": "Scientific discovery", "group": "field",
+      "landmarks": ["\"drug discovery\" AND (\"deep learning\" OR \"machine learning\")", "(\"protein structure\" OR \"protein design\") AND \"deep learning\"", "\"materials discovery\" AND \"machine learning\"", "(\"AI for science\" OR \"scientific discovery\") AND (\"large language model\" OR \"machine learning\")"],
+      "queries": [
+        "AI for science: machine learning that accelerates research in physics, chemistry and biology",
+        "deep learning for drug discovery, molecular property prediction and protein structure",
+        "machine learning for materials discovery and autonomous laboratories"
+      ],
+      "keywords": ["drug discovery", "molecule", "molecular", "protein", "materials discovery", "chemistry", "biology", "ai for science", "scientific discovery", "self-driving laboratory", "alphafold"]
+    },
+    {
+      "id": "security", "name": "Cybersecurity", "group": "field",
+      "landmarks": ["\"intrusion detection\" AND (\"deep learning\" OR \"machine learning\")", "\"malware detection\" AND \"deep learning\"", "(\"large language model\" OR LLM) AND (vulnerability OR cybersecurity)", "\"deepfake detection\""],
+      "queries": [
+        "machine learning for cybersecurity: intrusion detection, malware detection and network security",
+        "large language models for vulnerability detection, penetration testing and security operations",
+        "privacy, deepfake detection and adversarial attacks on deployed AI systems"
+      ],
+      "keywords": ["cybersecurity", "security", "intrusion detection", "malware", "vulnerability", "phishing", "network security", "privacy", "deepfake", "attack", "anomaly detection"]
     }
   ]
 }

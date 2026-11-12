@@ -1,17 +1,19 @@
 """Source readers.  Each reader returns (items, signals).
 
 item   = {id, title, url, date, text, mentions, cats, comment, hf}
-signal = {item_id: {"up": hf upvotes, "st": github stars, "hn": hacker news points}}
+signal = {item_id: {"up": hf upvotes, "st": github stars, "hn": hacker news points, "cit": citations}}
 
 Only feeds and public APIs are used: no page scraping, no PDF downloads.
 """
 import json
 import os
+import re
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 
+from . import openalex
 from .util import arxiv_ids, child_text, clip, fetch, item_key, local, parse_date, strip_html
 
 TEXT_CHARS = 1800   # abstract text kept for embedding (the embedding model reads at most 512 tokens)
@@ -19,6 +21,7 @@ TEXT_CHARS = 1800   # abstract text kept for embedding (the embedding model read
 
 def read_rss(src, now):
     root = ET.fromstring(fetch(src["url"]))
+    skip = re.compile(src["skip"], re.I) if src.get("skip") else None   # e.g. journal front matter
     items = []
     for el in root.iter():
         if local(el.tag) not in ("item", "entry"):
@@ -30,7 +33,7 @@ def read_rss(src, now):
                     link = c.get("href")
                     break
         title = strip_html(child_text(el, "title"))
-        if not title or not link:
+        if not title or not link or (skip and skip.search(title)):
             continue
         raw = " ".join((c.text or "") for c in el
                        if local(c.tag) in ("description", "summary", "content", "encoded"))
@@ -112,18 +115,20 @@ def read_hf(src, now):
 
 
 def read_hn(src, now):
-    """Front-page stories as 'community' items, plus points on stories that link to arXiv."""
-    data = json.loads(fetch("https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=60"))
-    items = []
+    """Stories with front-page-level points since the last run, plus points on stories that link to arXiv."""
+    since = int((now - timedelta(days=src.get("days", 5))).timestamp())
+    q = urllib.parse.urlencode({"tags": "story", "hitsPerPage": 300,
+                                "numericFilters": f"created_at_i>{since},points>={src.get('min_points', 100)}"})
+    data = json.loads(fetch("https://hn.algolia.com/api/v1/search_by_date?" + q))
+    items, signals = [], {}
     for h in data.get("hits", []):
         title = h.get("title") or ""
         url = h.get("url") or f"https://news.ycombinator.com/item?id={h.get('objectID')}"
         if title:
             items.append({"id": item_key(url), "title": title, "url": url,
                           "date": parse_date(h.get("created_at")) or now, "text": "", "mentions": []})
-    signals = {}
+            signals[item_key(url)] = {"hn": int(h.get("points") or 0)}
     try:
-        since = int((now - timedelta(days=3)).timestamp())
         q = urllib.parse.urlencode({
             "query": "arxiv.org", "tags": "story",
             "numericFilters": f"created_at_i>{since},points>3", "hitsPerPage": 100})
@@ -168,4 +173,24 @@ def read_github(src, now):
     return list(items.values()), signals
 
 
-READERS = {"rss": read_rss, "arxiv": read_arxiv, "hf_papers": read_hf, "hn": read_hn, "github": read_github}
+def read_openalex(src, now):
+    """Published articles from OpenAlex: one journal ("issn"), or every core journal in AI subfields."""
+    flt = {"type": "article", "from_publication_date": (now - timedelta(days=src.get("days", 14))).strftime("%Y-%m-%d")}
+    if src.get("issn"):
+        flt["primary_location.source.issn"] = src["issn"]
+    else:
+        flt["primary_location.source.is_core"] = "true"
+        flt["topics.subfield.id"] = "|".join(str(s) for s in src.get("subfields", openalex.AI_SUBFIELDS))
+    items, signals = [], {}
+    for w in openalex.works(flt, max_results=src.get("max_results", 1000)):
+        p = openalex.paper(w)
+        if not p["title"] or not p["url"]:
+            continue
+        signals[p["id"]] = {"cit": p["cit"]}
+        items.append({"id": p["id"], "title": p["title"], "url": p["url"], "date": p["date"] or now,
+                      "text": clip(p["abstract"], TEXT_CHARS), "mentions": [],
+                      **({"venue": p["venue"]} if not src.get("issn") else {})})
+    return items, signals
+
+
+READERS = {"openalex": read_openalex, "rss": read_rss, "arxiv": read_arxiv, "hf_papers": read_hf, "hn": read_hn, "github": read_github}

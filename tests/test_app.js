@@ -8,31 +8,50 @@ const pool = JSON.parse(html.match(/<script id="pool" type="application\/json">(
 const now = Date.parse(pool.generated);
 const all = { areas: ["rag"], types: pool.types.map((t) => t.id), sources: pool.sources.map((s) => s.id) };
 
-const today = app.rankToday(pool.items, all, now);
-assert(today.length > 0 && today.length <= 20, "today size " + today.length);
-assert(today.every((x) => x.rel >= 60 && app.ageDays(x.it, now) <= 2.5), "relevance/age filter");
-const musts = today.filter((x) => x.must);
+const week = app.rankWeek(pool.items, all, now);
+assert(week.length > 0, "week size " + week.length);
+assert(week.filter((x) => !x.it.hot).length <= 20, "top 20 (plus hot items)");
+assert(week.every((x) => x.rel >= 60 && app.ageDays(x.it, now) <= 7), "relevance/age filter");
+const musts = week.filter((x) => x.must);
 assert(musts.length <= 5, "must cap");
-assert(today.slice(0, musts.length).every((x) => x.must), "must items come first");
+assert(week.slice(0, musts.length).every((x) => x.must), "must items come first");
 assert(musts.every((x) => x.it.must && x.rel >= 70), "must needs LLM flag and relevance");
-const ragCount = today.filter((x) => /retrieval/i.test(x.it.t)).length;
+const ragCount = week.filter((x) => /retrieval/i.test(x.it.t)).length;
 assert(ragCount >= 4, "RAG interest should surface RAG papers, got " + ragCount);
 
 // a different interest changes the list
-const rl = app.rankToday(pool.items, { ...all, areas: ["rl"] }, now);
+const rl = app.rankWeek(pool.items, { ...all, areas: ["rl"] }, now);
 assert(rl.some((x) => /GRPO|reinforcement/i.test(x.it.t)), "RL interest surfaces RL papers");
-assert(JSON.stringify(rl.map((x) => x.it.id)) !== JSON.stringify(today.map((x) => x.it.id)), "lists differ per user");
+assert(JSON.stringify(rl.map((x) => x.it.id)) !== JSON.stringify(week.map((x) => x.it.id)), "lists differ per user");
 
 // source / type filters
-const onlyBlogs = app.rankToday(pool.items, { ...all, types: ["blog"] }, now);
+const onlyBlogs = app.rankWeek(pool.items, { ...all, types: ["blog"] }, now);
 assert(onlyBlogs.every((x) => x.it.k === "blog"), "type filter");
-const noHF = app.rankToday(pool.items, { ...all, sources: pool.sources.map((s) => s.id).filter((s) => s !== "hf-papers") }, now);
+const noHF = app.rankWeek(pool.items, { ...all, sources: pool.sources.map((s) => s.id).filter((s) => s !== "hf-papers") }, now);
 assert(noHF.every((x) => x.it.s !== "hf-papers"), "source filter");
 
-// rising only contains older, hot items
-const later = now + 5 * 86400000;
-const rising = app.rankRising(pool.items, all, later);
-assert(rising.every((x) => app.ageDays(x.it, later) > 2.5 && x.it.hot >= 35), "rising rules");
+// a relevant hot item makes the week even below the top 20
+const d = new Date(now).toISOString();
+const many = Array.from({ length: 25 }, (_, i) => ({ id: "s" + i, k: "research", s: "x", d, rel: { rag: 95 }, sig: 8 }));
+many.push({ id: "hot", k: "repo", s: "x", d, rel: { rag: 61 }, sig: 1, hot: true });
+const w2 = app.rankWeek(many, { areas: ["rag"], types: [], sources: [] }, now);
+assert(w2.length === 21 && w2.some((x) => x.it.id === "hot"), "hot item always included");
+
+// hot tab: hot items only, at most 10 days old
+const hot = app.rankHot(pool.items, all, now);
+assert(hot.length > 0 && hot.every((x) => x.it.hot && app.ageDays(x.it, now) <= 10), "hot rules");
+assert(app.rankHot(pool.items, all, now + 11 * 86400000).length === 0, "hot items expire");
+
+// fast-cited: by relevance to your areas, most cited first, research type only
+const cited = app.rankCited(pool.cited, all);
+assert(cited.length === pool.cited.length && cited.length > 0, "fast-cited for rag");
+assert(app.rankCited(pool.cited, { ...all, areas: ["robotics"] }).length === 0, "fast-cited filtered by interest");
+assert(app.rankCited(pool.cited, { ...all, types: ["blog"] }).length === 0, "fast-cited are research");
+
+// NEW = found after the previous visit
+assert(app.isNew({ f: "2026-11-05T03:00:00Z" }, Date.parse("2026-11-04T00:00:00Z")), "new since visit");
+assert(!app.isNew({ f: "2026-11-03T03:00:00Z" }, Date.parse("2026-11-04T00:00:00Z")), "seen before");
+assert(!app.isNew({ f: "2026-11-05T03:00:00Z" }, null), "nothing is NEW on a first visit");
 
 // search
 const found = app.search(pool.items, all, "reranking", now);
@@ -46,4 +65,4 @@ const fake = [{ id: "a", areas: ["x"], cit: 50, via: "cited" }, { id: "b", areas
   { id: "c", areas: ["x"], via: "breakthrough", added: "2026-11-01" }, { id: "d", areas: ["y"], cit: 5000, via: "cited" }];
 assert.deepStrictEqual(app.rankLandmarks(fake, "x").map((m) => m.id), ["c", "b", "a"], "landmark order");
 
-console.log(`app.js OK: ${today.length} today (${musts.length} must-read), ${rising.length} rising, ${found.length} search hits`);
+console.log(`app.js OK: ${week.length} this week (${musts.length} must-read), ${hot.length} hot, ${cited.length} fast-cited, ${found.length} search hits`);

@@ -116,6 +116,10 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 .kind{font-weight:700;font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:6px;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
 .badge{font-weight:800;font-size:.66rem;letter-spacing:.07em;padding:2px 8px;border-radius:6px;background:var(--must);color:var(--badgefg)}
 .badge.gold{background:var(--gold);color:var(--badgefg)}
+.badge.hot{background:none;color:var(--must);border:1px solid color-mix(in srgb,var(--must) 50%,transparent)}
+.badge.new{background:var(--acc);color:var(--accfg)}
+.agrp{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:10px 8px 4px}
+.agrp:first-child{margin-top:0}
 .spacer{flex:1}
 .score{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
 .meter{width:42px;height:5px;border-radius:9px;background:var(--line);overflow:hidden}
@@ -195,15 +199,15 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 
   <main>
     <div id="banner"></div>
-    <section class="hero" aria-label="Today at a glance">
+    <section class="hero" aria-label="This week at a glance">
       <div class="greet" id="greet"></div>
       <div class="hdate" id="hdate"></div>
       <div class="hstats" id="hstats"></div>
       <span data-icon="sparkle" data-class="spark"></span>
     </section>
     <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" type="button" data-tab="today"><span data-icon="sun"></span>Today</button>
-      <button class="tab" role="tab" type="button" data-tab="rising"><span data-icon="flame"></span>Rising</button>
+      <button class="tab" role="tab" type="button" data-tab="week"><span data-icon="sun"></span>This week</button>
+      <button class="tab" role="tab" type="button" data-tab="hot"><span data-icon="flame"></span>Hot</button>
       <button class="tab" role="tab" type="button" data-tab="impact"><span data-icon="trophy"></span>High impact</button>
       <button class="tab" role="tab" type="button" data-tab="search"><span data-icon="search"></span>Search</button>
     </nav>
@@ -213,16 +217,16 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
   </main>
 
   <aside class="rail" aria-label="Summary">
-    <section class="panel"><h2><span data-icon="bolt"></span>Today's must reads</h2><ol class="mustlist" id="mustList"></ol></section>
+    <section class="panel"><h2><span data-icon="bolt"></span>This week's must reads</h2><ol class="mustlist" id="mustList"></ol></section>
     <section class="panel"><h2><span data-icon="chart"></span>In the digest</h2><div id="stats"></div></section>
     <section class="panel">
       <h2><span data-icon="scale"></span>How it's ranked</h2>
-      <p>Each item is matched by meaning to your interests, graded by an LLM for significance, and boosted by community attention.</p>
-      <div class="formula">0.45 × relevance<br>+ 0.35 × significance<br>+ 0.20 × hotness</div>
+      <p>Each item is matched by meaning to your interests and graded by an LLM for significance. Hot items are always included.</p>
+      <div class="formula">0.55 × relevance<br>+ 0.45 × significance</div>
     </section>
   </aside>
 </div>
-<footer class="foot-note"><span data-icon="sparkle"></span> Refreshed every morning at 07:00 · every link opens the original source</footer>
+<footer class="foot-note"><span data-icon="sparkle"></span> Refreshed every Monday and Thursday at 07:00 (Vietnam time) · every link opens the original source</footer>
 <script id="pool" type="application/json">__POOL_JSON__</script>
 <script src="app.js"></script>
 </body>

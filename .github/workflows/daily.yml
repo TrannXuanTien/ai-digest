@@ -1,8 +1,8 @@
-name: Daily AI digest
+name: AI digest
 
 on:
   schedule:
-    - cron: "0 0 * * *"    # 00:00 UTC = 07:00 in Vietnam
+    - cron: "0 0 * * 1,4"  # Monday and Thursday, 00:00 UTC = 07:00 in Vietnam
   workflow_dispatch:        # lets you run it by hand from the Actions tab
 
 concurrency:
@@ -27,9 +27,9 @@ jobs:
         env:
           FPT_API_KEY: ${{ secrets.FPT_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}   # higher rate limit for the GitHub repo search
-          S2_API_KEY: ${{ secrets.S2_API_KEY }}   # optional: Semantic Scholar key for the weekly High impact search
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}   # free key from openalex.org/settings/api (journals, High impact)
           # Optional overrides if your FPT account uses other names or paths:
-          # FPT_CHAT_MODEL: Llama-3.3-70B-Instruct
+          # FPT_CHAT_MODEL: DeepSeek-V4.1-Flash
           # FPT_EMBED_MODEL: multilingual-e5-large
           # FPT_API_PREFIX: /v1
         run: python build.py

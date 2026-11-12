@@ -1,33 +1,35 @@
 #!/usr/bin/env python3
-"""Daily AI reading digest: fetch, embed, rank, publish a static site.
+"""AI reading digest (Monday and Thursday): fetch, embed, rank, publish a static site.
 
   python build.py              run the whole pipeline (needs FPT_API_KEY for ranking)
   python build.py --selftest   check the FPT endpoint, model names and key
 
-Stages: fetch (arXiv date window, HF papers, HN, RSS) -> merge community signals ->
-embed new items and score them against each AI area -> keep the best per source ->
-ask the LLM for a significance score once per item -> write docs/ for Cloudflare Pages.
+Stages: fetch (RSS, OpenAlex, HN, GitHub) -> merge community signals -> embed new items and
+score them against each area -> keep the best per source -> ask the LLM for a significance
+score once per item -> fast-cited and High impact papers (OpenAlex) -> write docs/.
 """
 import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from digest import landmarks, page, rank, store
+from digest import cited, landmarks, page, rank, store
 from digest.fpt import FPT, FPTError, selftest
 from digest.sources import READERS
 from digest.util import clip
 
 MAX_AGE_DAYS = 10     # ignore items published longer ago than this when first seen
 KEEP_DAYS = 14        # drop items from the state after this long
-LLM_MAX = 60          # items sent to the LLM per run
+LLM_MAX = 60          # items sent to the LLM per run (two runs a week)
 LLM_BATCH = 12        # items per LLM call (smaller batches keep a 70B model reliable)
 LLM_AGE_DAYS = 7      # only score items newer than this
 SNIPPET_KEEP = 700    # abstract characters kept until the LLM has seen the item
 SNIPPET_FINAL = 280   # characters kept afterwards
-SEEN_DAYS = 4         # remember rejected ids this long so they are not embedded again
+MIN_REL = 60          # default minimum relevance to keep an item: the page's bar to show it
+SEEN_DAYS = 12        # remember rejected ids this long so they are not embedded again (> MAX_AGE_DAYS)
 ARCHIVE_DAYS = 365    # same, for sources with "dated": "seen" (their feeds keep old papers for months)
-LANDMARK_REFRESH_DAYS = 7   # how often the most-cited papers per area are searched again
+LANDMARK_REFRESH_DAYS = 6.5   # weekly (every Monday); half a day of slack for a late scheduled run
+STATE_VERSION = 2   # 2: fixed relevance scale and OpenAlex High impact; older scores do not compare
 
 
 def load_json(p):
@@ -64,7 +66,7 @@ def landmark_fits(fpt, areas, area_vecs):
 
 def run(root, now, fpt, log=print):
     root = Path(root)
-    sources = load_json(root / "feeds.json")["sources"]
+    sources = [s for s in load_json(root / "feeds.json")["sources"] if s.get("enabled", True)]
     areas = load_json(root / "areas.json")["areas"]
     area_names = {a["id"]: a["name"] for a in areas}
     state_path = root / "data" / "state.json"
@@ -72,6 +74,15 @@ def run(root, now, fpt, log=print):
     items = state["items"]
     seen = state.setdefault("seen", {})     # id -> day first seen, for items we looked at but did not keep
     archive = state.setdefault("archive", {})   # id -> day first seen, for "dated": "seen" sources
+    marks = state.setdefault("landmarks", {})
+    if state.get("v", 1) < STATE_VERSION:   # start the pool again; feeds still list the recent items
+        items.clear()
+        seen.clear()
+        for k in [k for k, m in marks.items() if m.get("via") == "cited"]:
+            del marks[k]
+        for k in ("landmarks_at", "landmark_areas"):
+            state.pop(k, None)
+        state["v"] = STATE_VERSION
     today = now.strftime("%Y-%m-%d")
     flags, failed = {}, []
     cache = {}
@@ -81,9 +92,20 @@ def run(root, now, fpt, log=print):
             cache["v"] = rank.area_vectors(fpt, areas)
         return cache["v"]
 
+    def score(texts):   # one 0-100 score per area for each text; keyword match if embeddings fail
+        if fpt and not flags.get("relevance"):
+            try:
+                avecs = area_vecs()
+                vecs = fpt.embed([clip(t, 1800) for t in texts], "passage")
+                return [rank.area_relevance([rank.dot(rank.normalize(v), av) for av in avecs], areas) for v in vecs]
+            except FPTError as e:
+                log(f"  embeddings unavailable, using keyword fallback: {e}")
+        flags["relevance"] = "keyword fallback"
+        return [rank.keyword_relevance(areas, t) for t in texts]
+
     # ---- 1. fetch ----
     fetched, signals, mentions, ok_sources = [], {}, {}, 0
-    listed = set()   # ids that HF/HN list: kept even past a source's keep_top
+    listed = set()   # ids that HF lists: kept even past a source's keep_top
     for src in sources:
         try:
             got, sg = READERS[src["reader"]](src, now)
@@ -93,7 +115,7 @@ def run(root, now, fpt, log=print):
             continue
         ok_sources += 1
         merge_signals(signals, sg)
-        if src["reader"] != "github":   # stars still count towards hotness, but repos obey keep_top
+        if src["reader"] == "hf_papers":   # other signals count towards hot, but obey keep_top
             listed.update(sg)
         for it in got:
             it["src"] = src
@@ -123,21 +145,9 @@ def run(root, now, fpt, log=print):
         new[k] = it
     new = list(new.values())
 
-    # ---- 3. relevance: embed each new item, rank against every area ----
-    rel_all = None
-    if new and fpt:
-        try:
-            avecs = area_vecs()
-            vecs = fpt.embed([clip(f"{it['title']}. {it['text']}", 1800) for it in new], "passage")
-            cos = [[rank.dot(rank.normalize(v), av) for av in avecs] for v in vecs]
-            per_area = [rank.percentile_ranks([row[j] for row in cos]) for j in range(len(areas))]
-            rel_all = [{a["id"]: per_area[j][i] for j, a in enumerate(areas)} for i in range(len(new))]
-        except FPTError as e:
-            log(f"  embeddings unavailable, using keyword fallback: {e}")
-    if new and rel_all is None:
-        flags["relevance"] = "keyword fallback"
-        rel_all = [rank.keyword_relevance(areas, f"{it['title']} {it['text']}") for it in new]
-    for it, rel in zip(new, rel_all or []):
+    # ---- 3. relevance: embed each new item, score it against every area ----
+    rel_all = score([f"{it['title']}. {it['text']}" for it in new]) if new else []
+    for it, rel in zip(new, rel_all):
         it["rel"] = rel
         it["maxrel"] = max(rel.values()) if rel else 0
 
@@ -148,7 +158,7 @@ def run(root, now, fpt, log=print):
         for s in it["srcs"]:
             by_src.setdefault(s["id"], (s, []))[1].append(it)
     for s, its in by_src.values():
-        pool = sorted((i for i in its if i["maxrel"] >= s.get("min_rel", 0)),
+        pool = sorted((i for i in its if i["maxrel"] >= s.get("min_rel", MIN_REL)),
                       key=lambda i: i["maxrel"], reverse=True)
         keep.update(i["id"] for i in pool[: s.get("keep_top") or len(pool)])
     keep.update(i["id"] for i in new if i["id"] in listed)
@@ -158,11 +168,12 @@ def run(root, now, fpt, log=print):
         s = it["srcs"][0]
         items[it["id"]] = {
             "id": it["id"], "t": it["title"], "u": it["url"], "s": s["id"], "k": s["type"],
-            "d": it["date"].isoformat(), "sn": clip(it["text"], SNIPPET_KEEP),
+            "d": it["date"].isoformat(), "f": now.isoformat(), "sn": clip(it["text"], SNIPPET_KEEP),
             "rel": it["rel"], "sig": None, "why": "", "must": False, "sg": {}, "tries": 0,
             **({"hf": it["hf"]} if it.get("hf") else {}),
             **({"cats": it["cats"]} if it.get("cats") else {}),
             **({"cm": it["comment"]} if it.get("comment") else {}),
+            **({"v": it["venue"]} if it.get("venue") else {}),
         }
     for it in new:
         seen[it["id"]] = today
@@ -174,19 +185,19 @@ def run(root, now, fpt, log=print):
             del memo[k]
     log(f"  new: {len(new)} fetched, {len(keep)} kept")
 
-    # ---- 5. community signals -> hotness (for every stored item, so late risers surface) ----
+    # ---- 5. community signals -> hot (for every stored item, so late risers surface) ----
     for k, it in items.items():
         sg = it.setdefault("sg", {})
         for f, v in signals.get(k, {}).items():
             sg[f] = max(sg.get(f, 0), v)
         if k in mentions:
             sg["men"] = sorted(set(sg.get("men", [])) | mentions[k])
-        it["hot"] = rank.hotness(sg)
+        it["hot"] = rank.is_hot(sg)
 
     # ---- 6. LLM significance: once per item, most promising first ----
     cands = [it for it in items.values()
              if it["sig"] is None and it.get("tries", 0) < 3 and age_days(it["d"], now) <= LLM_AGE_DAYS]
-    cands.sort(key=lambda i: 0.6 * max(i["rel"].values(), default=0) + 0.4 * i["hot"], reverse=True)
+    cands.sort(key=lambda i: (i["hot"], max(i["rel"].values(), default=0)), reverse=True)
     cands = cands[:LLM_MAX]
     scored = 0
     if cands and not fpt:
@@ -211,22 +222,32 @@ def run(root, now, fpt, log=print):
             flags["significance"] = "unavailable today"
     log(f"  LLM scored {scored}/{len(cands)}")
 
-    # ---- 7. high impact: most-cited recent papers per area (weekly) + every MUST READ; never removed ----
-    marks = state.setdefault("landmarks", {})
+    # ---- 7. fast-cited papers (every run); high impact: most-cited recent papers per area (weekly)
+    #         + every hot MUST READ, never removed ----
+    fast = state.setdefault("cited", {})
+    try:
+        cited.refresh(fast, now, score, log)
+    except Exception as e:   # keep yesterday's list
+        log(f"  fast-cited search failed: {type(e).__name__}: {e}")
     last = state.get("landmarks_at")
     fits = landmark_fits(fpt, areas, area_vecs) if fpt else None
     searched = state.setdefault("landmark_areas", sorted({a for m in marks.values() for a in m["areas"]}))
     if not last or age_days(last, now) >= LANDMARK_REFRESH_DAYS:
         todo = areas
-    else:   # an area added since the last refresh gets its papers now, not next week
+    else:   # an area added, or whose searches failed, since the last refresh is searched now
         todo = [a for a in areas if a.get("landmarks") and a["id"] not in searched]
-    if todo and landmarks.refresh(marks, todo, now, fits, log):
+    done = landmarks.refresh(marks, todo, now, fits, log) if todo else set()
+    if done:
         if todo is areas:
             state["landmarks_at"] = now.isoformat()
-        searched[:] = sorted(set(searched) | {a["id"] for a in todo})
+        # an area whose searches failed is tried again tomorrow, not next week
+        searched[:] = sorted((set(searched) | done) - ({a["id"] for a in todo} - done))
     landmarks.promote(marks, items, today)
 
     # ---- 8. tidy, save, publish ----
+    active = {s["id"] for s in sources}   # items of a source that was switched off leave the page
+    for k in [k for k, it in items.items() if it["s"] not in active]:
+        del items[k]
     for k in [k for k, it in items.items() if age_days(it["d"], now) > KEEP_DAYS]:
         del items[k]
     for it in items.values():
@@ -234,7 +255,7 @@ def run(root, now, fpt, log=print):
             it["sn"] = clip(it["sn"], SNIPPET_FINAL)
     state["updated"] = now.isoformat()
     store.save(state_path, state)
-    page.write(root / "docs", items, marks, sources, areas, flags, now)
+    page.write(root / "docs", items, marks, fast, sources, areas, flags, now)
     return {"items": len(items), "new": len(new), "scored": scored, "failed": failed, "flags": flags}
 
 

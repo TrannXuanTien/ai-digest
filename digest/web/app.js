@@ -1,13 +1,13 @@
-/* AI Reading Digest: ranking happens here, in the browser, from per-area scores computed by the daily build.
+/* AI Reading Digest: ranking happens here, in the browser, from per-area scores computed by the build (Monday and Thursday).
    Everything user-controlled is written with textContent; links are limited to http(s). */
 (function (root) {
   "use strict";
 
   const REL_MIN = 60;       // minimum relevance (0-100) to your chosen areas
-  const TODAY_DAYS = 2.5;   // "Today" = items newer than this
-  const RISING_MAX_DAYS = 10;
-  const TOP_N = 20, RISING_N = 10, MUST_CAP = 5, SEARCH_N = 60;
-  const W = { rel: 0.45, sig: 0.35, hot: 0.20 };
+  const WEEK_DAYS = 7;      // "This week" = a rolling window, rebuilt every Monday and Thursday
+  const HOT_DAYS = 10;
+  const TOP_N = 20, HOT_N = 15, CITED_N = 15, MUST_CAP = 5, SEARCH_N = 60;
+  const W = { rel: 0.55, sig: 0.45 };
   const UNSCORED_SIG = 4;   // neutral-low stand-in until the LLM has scored an item
 
   // ---------- ranking (pure functions, also used by the tests) ----------
@@ -26,36 +26,45 @@
     return m;
   }
 
-  function rankToday(items, prefs, nowMs) {
+  function score(it, rel) { return W.rel * rel + W.sig * (it.sig == null ? UNSCORED_SIG : it.sig) * 10; }
+
+  function rankWeek(items, prefs, nowMs) {
     const c = [];
     for (const it of items) {
       if (!eligible(it, prefs)) continue;
-      const age = ageDays(it, nowMs);
       const rel = userRel(it, prefs);
-      if (age > TODAY_DAYS || rel < REL_MIN) continue;
-      const sig = it.sig == null ? UNSCORED_SIG : it.sig;
-      c.push({ it, rel, score: W.rel * rel + W.sig * sig * 10 + W.hot * (it.hot || 0) });
+      if (ageDays(it, nowMs) > WEEK_DAYS || rel < REL_MIN) continue;
+      c.push({ it, rel, score: score(it, rel) });
     }
     c.sort((a, b) => b.score - a.score);
-    const top = c.slice(0, TOP_N);
+    const top = c.filter((x, i) => i < TOP_N || x.it.hot);   // a relevant hot item always makes the list
     let n = 0;
     for (const x of top) { x.must = !!(x.it.must && x.rel >= 70 && n < MUST_CAP); if (x.must) n++; }
     top.sort((a, b) => (b.must - a.must) || (b.score - a.score));
     return top;
   }
 
-  function rankRising(items, prefs, nowMs) {
+  function rankHot(items, prefs, nowMs) {
     const c = [];
     for (const it of items) {
-      if (!eligible(it, prefs)) continue;
-      const age = ageDays(it, nowMs);
+      if (!it.hot || !eligible(it, prefs)) continue;
       const rel = userRel(it, prefs);
-      if (age <= TODAY_DAYS || age > RISING_MAX_DAYS || rel < REL_MIN || (it.hot || 0) < 35) continue;
-      c.push({ it, rel, must: false, score: 0.6 * it.hot + 0.4 * rel });
+      if (ageDays(it, nowMs) > HOT_DAYS || rel < REL_MIN) continue;
+      c.push({ it, rel, must: false, score: score(it, rel) });
     }
     c.sort((a, b) => b.score - a.score);
-    return c.slice(0, RISING_N);
+    return c.slice(0, HOT_N);
   }
+
+  // Fast-cited: recent journal papers that are already widely cited, most cited first
+  function rankCited(cited, prefs) {
+    if (prefs.types && prefs.types.length && prefs.types.indexOf("research") < 0) return [];
+    return (cited || []).filter((p) => userRel(p, prefs) >= REL_MIN)
+      .sort((a, b) => (b.cit || 0) - (a.cit || 0)).slice(0, CITED_N);
+  }
+
+  // NEW = found by the digest after the viewer's previous visit (not published after: journals list late)
+  function isNew(it, sinceMs) { return sinceMs != null && Date.parse(it.f || it.d) > sinceMs; }
 
   function search(items, prefs, q, nowMs) {
     const s = q.trim().toLowerCase();
@@ -70,7 +79,7 @@
     return out.slice(0, SEARCH_N);
   }
 
-  // High impact: permanent list per area. Breakthroughs (daily MUST READs) first, newest first; then by citations.
+  // High impact: permanent list per area. Breakthroughs (hot MUST READs) first, newest first; then by citations.
   function rankLandmarks(marks, areaId) {
     const out = (marks || []).filter((m) => (m.areas || []).indexOf(areaId) >= 0);
     out.sort((a, b) => ((b.via === "breakthrough") - (a.via === "breakthrough")) ||
@@ -78,7 +87,7 @@
     return out;
   }
 
-  const api = { rankToday, rankRising, rankLandmarks, search, userRel, eligible, ageDays };
+  const api = { rankWeek, rankHot, rankCited, rankLandmarks, search, userRel, eligible, ageDays, isNew };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (typeof document === "undefined") return;
 
@@ -86,15 +95,17 @@
   const pool = JSON.parse(document.getElementById("pool").textContent);
   const marks = pool.landmarks || [];
   const $ = (id) => document.getElementById(id);
-  const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme";
+  const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme", VISIT_KEY = "aidigest.visit";
   const IMPACT_SHOWN = 6;
   const INTRO = {
-    today: "The best new items of the last 2–3 days for the interests you picked.",
-    rising: "Items from the past 10 days that are drawing attention now.",
-    impact: "Landmark papers: the most-cited work of recent years in each area, plus every MUST READ from the daily digest. Kept permanently.",
+    week: "The best items of the last 7 days for the interests you picked, refreshed every Monday and Thursday. NEW marks what arrived since your last visit.",
+    hot: "Exceptional attention right now (1,000+ GitHub stars, 500+ Hacker News points or picked by 2+ newsletters), then recent journal papers that are already widely cited.",
+    impact: "Landmark papers: the most-cited journal articles of recent years in each area, plus every MUST READ that turned out hot. Kept permanently.",
     search: "Search everything in the digest, including the High impact papers.",
   };
-  let tab = "today", prefs;
+  const OLD_TABS = { today: "week", rising: "hot" };   // bookmarks from before the weekly digest
+  const GROUPS = [["topic", "AI topics"], ["field", "Application fields"]];
+  let tab = "week", prefs, since;
   const expanded = {};   // area id -> show all high-impact papers
 
   function loadPrefs() {
@@ -112,6 +123,17 @@
   }
   function savePrefs() {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
+  }
+  // Time of the previous visit; a visit ends after 30 minutes away. Null on the first visit.
+  function previousVisit() {
+    const now = Date.now();
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(VISIT_KEY) || "null"); } catch (e) { /* storage may be blocked */ }
+    if (!v || typeof v.at !== "number") v = { prev: null, at: now };
+    else if (now - v.at > 30 * 60000) v = { prev: v.at, at: now };
+    else v.at = now;
+    try { localStorage.setItem(VISIT_KEY, JSON.stringify(v)); } catch (e) { /* ignore */ }
+    return v.prev;
   }
 
   function el(tag, cls, text) {
@@ -186,12 +208,17 @@
 
   function renderPrefs() {
     const now = Date.now();
-    const fresh = pool.items.filter((it) => ageDays(it, now) <= 2.5 && eligible(it, prefs));
+    const fresh = pool.items.filter((it) => ageDays(it, now) <= WEEK_DAYS && eligible(it, prefs));
     const areas = $("areas");
     areas.replaceChildren();
-    for (const a of pool.areas) {
-      const n = fresh.filter((it) => ((it.rel || {})[a.id] || 0) >= 60).length;
-      areas.appendChild(option(a.name, prefs.areas.indexOf(a.id) >= 0, n, () => { toggle(prefs.areas, a.id); changed(); }));
+    for (const [g, label] of GROUPS) {
+      const list = pool.areas.filter((a) => (a.group || "topic") === g);
+      if (!list.length) continue;
+      areas.appendChild(el("div", "agrp", label));
+      for (const a of list) {
+        const n = fresh.filter((it) => ((it.rel || {})[a.id] || 0) >= REL_MIN).length;
+        areas.appendChild(option(a.name, prefs.areas.indexOf(a.id) >= 0, n, () => { toggle(prefs.areas, a.id); changed(); }));
+      }
     }
     const types = $("types");
     types.replaceChildren();
@@ -252,20 +279,26 @@
   function areaTags(foot, ids) {
     for (const k of ids) foot.appendChild(el("span", "tag", areaName[k] || k));
   }
+  function topAreas(rel) {
+    return Object.keys(rel || {}).filter((k) => rel[k] >= 80).sort((p, q) => rel[q] - rel[p]).slice(0, 3);
+  }
+  function badge(text, cls, ic) {
+    const b = el("span", "badge" + (cls ? " " + cls : ""), text);
+    if (ic) b.prepend(icon(ic));
+    return b;
+  }
 
   function card(x) {
     const it = x.it;
     const root = el("article", "card" + (x.must ? " must" : ""));
     const r1 = el("div", "row1");
-    if (x.must) {
-      const b = el("span", "badge", "MUST READ");
-      b.prepend(icon("bolt"));
-      r1.appendChild(b);
-    }
+    if (isNew(it, since)) r1.appendChild(badge("NEW", "new"));
+    if (x.must) r1.appendChild(badge("MUST READ", null, "bolt"));
+    if (it.hot) r1.appendChild(badge("HOT", "hot", "flame"));
     const kind = el("span", "kind", SHORT[it.k] || it.k);
     kind.prepend(icon(it.k));
     kind.style.setProperty("--c", typeColor(it.k));
-    r1.append(kind, el("span", null, (srcOf[it.s] || {}).name || it.s), el("span", null, "·"), el("span", null, fmtAge(it)),
+    r1.append(kind, el("span", null, it.v || (srcOf[it.s] || {}).name || it.s), el("span", null, "·"), el("span", null, fmtAge(it)),
       el("span", "spacer"));
     if (it.sig != null) {
       const sc = el("span", "score");
@@ -281,13 +314,13 @@
     if (it.sn) root.appendChild(abstract(it.sn));
 
     const foot = el("div", "foot");
-    areaTags(foot, Object.keys(it.rel || {}).filter((k) => it.rel[k] >= 80)
-      .sort((p, q) => it.rel[q] - it.rel[p]).slice(0, 3));
+    areaTags(foot, topAreas(it.rel));
     const sg = it.sg || {}, bits = [];
     if (sg.up) bits.push("▲ " + fmtNum(sg.up) + " on HF");
     if (sg.hn) bits.push(fmtNum(sg.hn) + " HN points");
     if (sg.st) bits.push("★ " + fmtNum(sg.st));
     if (sg.men && sg.men.length) bits.push("in " + sg.men.length + " newsletter" + (sg.men.length > 1 ? "s" : ""));
+    if (sg.cit) bits.push("cited " + fmtNum(sg.cit) + "×");
     if (bits.length) { foot.appendChild(el("span", "spacer")); foot.appendChild(el("span", "sig", bits.join(" · "))); }
     if (foot.childNodes.length) root.appendChild(foot);
     return root;
@@ -297,9 +330,8 @@
     const root = el("article", "card mark");
     const r1 = el("div", "row1");
     if (rank != null && rank < 3 && m.via !== "breakthrough") r1.appendChild(el("span", "rank", "#" + (rank + 1)));
-    const badge = el("span", "badge gold", m.via === "breakthrough" ? "BREAKTHROUGH" : "HIGH IMPACT");
-    badge.prepend(icon(m.via === "breakthrough" ? "bolt" : "trophy"));
-    r1.appendChild(badge);
+    r1.appendChild(m.via === "fast" ? badge("FAST-CITED", "hot", "flame")
+      : badge(m.via === "breakthrough" ? "BREAKTHROUGH" : "HIGH IMPACT", "gold", m.via === "breakthrough" ? "bolt" : "trophy"));
     const where = m.via === "breakthrough" ? ((srcOf[m.s] || {}).name || "") : m.v;
     if (where) r1.appendChild(el("span", null, where));
     if (m.y) r1.append(el("span", null, "·"), el("span", null, String(m.y)));
@@ -310,13 +342,31 @@
     if (m.why) root.appendChild(why(m.why));
     if (m.sn) root.appendChild(abstract(m.sn));
     const foot = el("div", "foot");
-    areaTags(foot, m.areas || []);
+    areaTags(foot, m.areas || topAreas(m.rel));
     if (foot.childNodes.length) root.appendChild(foot);
     return root;
   }
 
   // ---------- middle column ----------
   function empty(list, msg) { list.appendChild(el("div", "empty", msg)); }
+  function section(list, ic, title, note) {
+    const h = el("div", "sec");
+    const h2 = el("h2", null, " " + title);
+    h2.prepend(icon(ic));
+    h.append(h2, el("span", null, note));
+    list.appendChild(h);
+  }
+
+  function renderHot(list) {
+    const now = Date.now();
+    const hot = rankHot(pool.items, prefs, now), fast = rankCited(pool.cited, prefs);
+    if (!hot.length && !fast.length) return empty(list, "Nothing exceptional for your interests right now.");
+    section(list, "flame", "Hot this week", hot.length ? hot.length + " items" : "nothing yet");
+    for (const x of hot) list.appendChild(card(x));
+    section(list, "trophy", "Fast-cited papers", "published in the last 3 months, 25+ citations");
+    if (!fast.length) empty(list, "No fast-cited papers for your interests yet.");
+    for (const p of fast) list.appendChild(markCard(Object.assign({ via: "fast" }, p)));
+  }
 
   function renderImpact(list) {
     if (!marks.length) return empty(list, "High-impact papers appear after the first weekly refresh.");
@@ -369,9 +419,10 @@
       for (const m of hits) list.appendChild(markCard(m));
       return;
     }
-    if (!prefs.areas.length) return empty(list, "Pick at least one AI area under “Your interests” to see your digest.");
-    const rows = tab === "today" ? rankToday(pool.items, prefs, now) : rankRising(pool.items, prefs, now);
-    if (!rows.length) return empty(list, tab === "rising" ? "Nothing is rising yet." : "Nothing matched your interests today.");
+    if (!prefs.areas.length) return empty(list, "Pick at least one topic or field under “Your interests” to see your digest.");
+    if (tab === "hot") return renderHot(list);
+    const rows = rankWeek(pool.items, prefs, now);
+    if (!rows.length) return empty(list, "Nothing matched your interests this week.");
     for (const x of rows) list.appendChild(card(x));
   }
 
@@ -379,8 +430,8 @@
   function renderRail() {
     const ol = $("mustList");
     ol.replaceChildren();
-    const musts = prefs.areas.length ? rankToday(pool.items, prefs, Date.now()).filter((x) => x.must) : [];
-    if (!musts.length) ol.appendChild(el("li", null, "No must reads for your interests today."));
+    const musts = prefs.areas.length ? rankWeek(pool.items, prefs, Date.now()).filter((x) => x.must) : [];
+    if (!musts.length) ol.appendChild(el("li", null, "No must reads for your interests this week."));
     for (const x of musts) {
       const li = el("li");
       const a = el("a", null, x.it.t);
@@ -432,11 +483,12 @@
     $("greet").textContent = (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") +
       " — here's your AI reading";
     $("hdate").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const today = prefs.areas.length ? rankToday(pool.items, prefs, now.getTime()) : [];
-    const fresh = pool.items.filter((it) => ageDays(it, now.getTime()) <= 1).length;
+    const week = prefs.areas.length ? rankWeek(pool.items, prefs, now.getTime()) : [];
+    const fresh = since != null ? week.filter((x) => isNew(x.it, since)).length
+      : pool.items.filter((it) => ageDays(it, now.getTime()) <= 1).length;
     const stats = [
-      ["sun", fresh, "new in the last day", "var(--acc)"],
-      ["bolt", today.filter((x) => x.must).length, "must reads for you", "var(--must)"],
+      ["sun", fresh, since != null ? "new for you since your last visit" : "new in the last day", "var(--acc)"],
+      ["bolt", week.filter((x) => x.must).length, "must reads for you", "var(--must)"],
       ["trophy", marks.length, "high-impact papers", "var(--gold)"],
       ["rss", pool.sources.length, "sources", "var(--t-blog)"],
     ];
@@ -461,6 +513,7 @@
 
   function init() {
     prefs = loadPrefs();
+    since = previousVisit();
     document.querySelectorAll("[data-icon]").forEach((s) => s.replaceWith(icon(s.dataset.icon, s.dataset.class)));
     renderHeader();
     applyTheme(theme());
@@ -477,7 +530,7 @@
     $("areasNone").addEventListener("click", () => { prefs.areas = []; changed(); });
     $("srcAll").addEventListener("click", () => { prefs.sources = pool.sources.map((s) => s.id); changed(); });
     $("srcNone").addEventListener("click", () => { prefs.sources = []; changed(); });
-    const fromHash = () => { const h = location.hash.slice(1); if (INTRO[h]) tab = h; };
+    const fromHash = () => { const h = OLD_TABS[location.hash.slice(1)] || location.hash.slice(1); if (INTRO[h]) tab = h; };
     fromHash();
     window.addEventListener("hashchange", () => { fromHash(); renderAll(); });
     document.querySelectorAll(".tab").forEach((t) =>

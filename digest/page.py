@@ -18,7 +18,7 @@ TYPE_LABELS = [
 ]
 
 
-def build_pool(items, marks, sources, areas, flags, now):
+def build_pool(items, marks, cited, sources, areas, flags, now):
     rows = []
     for it in items.values():
         d = datetime.fromisoformat(it["d"])
@@ -26,9 +26,9 @@ def build_pool(items, marks, sources, areas, flags, now):
             continue
         row = {"id": it["id"], "t": it["t"], "u": it["u"], "s": it["s"], "k": it["k"], "d": it["d"],
                "sn": clip(it.get("sn", ""), 280), "rel": it["rel"], "sig": it.get("sig"),
-               "why": it.get("why", ""), "must": bool(it.get("must")), "hot": it.get("hot", 0),
-               "sg": it.get("sg", {})}
-        for f in ("hf", "cats", "cm"):
+               "why": it.get("why", ""), "must": bool(it.get("must")), "hot": bool(it.get("hot")),
+               "sg": it.get("sg", {}), "f": it.get("f") or it["d"]}
+        for f in ("hf", "cats", "cm", "v"):
             if it.get(f):
                 row[f] = it[f]
         rows.append(row)
@@ -37,12 +37,14 @@ def build_pool(items, marks, sources, areas, flags, now):
     return {
         "generated": now.isoformat(),
         "flags": flags,
-        "areas": [{"id": a["id"], "name": a["name"]} for a in areas],
+        "areas": [{"id": a["id"], "name": a["name"], "group": a.get("group", "topic")} for a in areas],
         "types": [{"id": i, "label": l} for i, l in TYPE_LABELS if i in used_types],
         "sources": [{"id": s["id"], "name": s["name"], "type": s["type"]} for s in sources],
         "items": rows,
         "landmarks": [{k: m[k] for k in ("id", "t", "u", "y", "v", "cit", "areas", "sn", "via", "why", "s", "sig", "added")
                        if m.get(k) not in (None, "")} for m in marks.values()],
+        "cited": sorted(({k: c[k] for k in ("id", "t", "u", "v", "y", "d", "sn", "rel", "cit") if c.get(k) not in (None, "")}
+                         for c in cited.values()), key=lambda c: -c.get("cit", 0)),
     }
 
 
@@ -51,10 +53,10 @@ def inline_json(obj):
     return s.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def write(docs, items, marks, sources, areas, flags, now):
+def write(docs, items, marks, cited, sources, areas, flags, now):
     docs = Path(docs)
     docs.mkdir(parents=True, exist_ok=True)
-    pool = build_pool(items, marks, sources, areas, flags, now)
+    pool = build_pool(items, marks, cited, sources, areas, flags, now)
     html = (WEB / "index.template.html").read_text(encoding="utf-8")
     html = html.replace("__POOL_JSON__", inline_json(pool))
     (docs / "index.html").write_text(html, encoding="utf-8")

@@ -4,8 +4,10 @@ Configuration comes from environment variables so no secret is ever in the code:
   FPT_API_KEY       required (the key from the FPT marketplace)
   FPT_BASE_URL      default https://mkp-api.fptcloud.com
   FPT_API_PREFIX    default /v1      (path placed before /embeddings and /chat/completions)
-  FPT_CHAT_MODEL    default Llama-3.3-70B-Instruct
+  FPT_CHAT_MODEL    default DeepSeek-V4.1-Flash
   FPT_EMBED_MODEL   default multilingual-e5-large
+  FPT_CHAT_THINKING default off     (on lets the model reason before answering: about 40% more
+                                     output tokens, for scores within about half a point)
 Run `python build.py --selftest` once to confirm the paths and model names are right.
 """
 import json
@@ -21,8 +23,9 @@ class FPTError(Exception):
 
 
 class FPT:
-    def __init__(self, api_key, base_url, chat_model, embed_model, prefix="/v1"):
+    def __init__(self, api_key, base_url, chat_model, embed_model, prefix="/v1", thinking=False):
         self.key = api_key
+        self.thinking = thinking
         self.base = base_url.rstrip("/")
         self.prefix = prefix if prefix.startswith("/") or not prefix else "/" + prefix
         self.chat_model = chat_model
@@ -36,9 +39,10 @@ class FPT:
         return cls(
             key,
             os.getenv("FPT_BASE_URL", "https://mkp-api.fptcloud.com"),
-            os.getenv("FPT_CHAT_MODEL", "Llama-3.3-70B-Instruct"),
+            os.getenv("FPT_CHAT_MODEL", "DeepSeek-V4.1-Flash"),
             os.getenv("FPT_EMBED_MODEL", "multilingual-e5-large"),
             os.getenv("FPT_API_PREFIX", "/v1"),
+            os.getenv("FPT_CHAT_THINKING", "off") == "on",
         )
 
     def _post(self, path, payload, timeout):
@@ -77,6 +81,7 @@ class FPT:
         data = self._post("/chat/completions", {
             "model": self.chat_model, "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            **({} if self.thinking else {"thinking": {"type": "disabled"}}),
         }, 180)
         try:
             return data["choices"][0]["message"]["content"] or ""

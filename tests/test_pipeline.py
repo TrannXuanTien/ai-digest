@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import urllib.error
+import urllib.parse
 import zlib
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1,localhost"
 
 import build                      # noqa: E402
-from digest import rank, sources  # noqa: E402
+from digest import openalex, rank, sources  # noqa: E402
 from digest.fpt import FPT, FPTError, selftest  # noqa: E402
 
 NOW = datetime(2026, 11, 5, 3, 0, tzinfo=timezone.utc)
@@ -78,9 +79,9 @@ class Fake(BaseHTTPRequestHandler):
             user = body["messages"][1]["content"]
             res = []
             for iid, block in re.findall(r'<item id="(i\d+)">(.*?)</item>', user, re.S):
-                up = int(re.search(r"HF upvotes=(\d+)", block).group(1))
-                res.append({"id": iid, "sig": 9 if up >= 100 else 14 if "Evil" in block else 4,
-                            "must": up >= 100, "why": "Because reasons."})
+                st = int(re.search(r"GitHub stars=(\d+)", block).group(1))
+                res.append({"id": iid, "sig": 9 if st >= 1000 else 14 if "Evil" in block else 4,
+                            "must": st >= 1000, "why": "Because reasons."})
             text = "Here you go:\n```json\n" + json.dumps({"results": res}) + "\n```"
             return self.reply(200, {"choices": [{"message": {"content": text}}]})
         self.reply(404, {"error": "no such path"})
@@ -126,21 +127,54 @@ NEWSLETTER = f"""<?xml version="1.0"?><rss version="2.0"><channel>
 <pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate>
 <description>&lt;p&gt;Read &lt;a href="https://arxiv.org/abs/2611.00003"&gt;this paper&lt;/a&gt;.&lt;/p&gt;</description></item>
 <item><title>Evil &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title><link>javascript:alert(1)</link>
-<pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate><description>bad</description></item>
+<pubDate>{NOW.strftime('%a, %d %b %Y %H:%M:%S +0000')}</pubDate><description>bad rag: retrieval augmented generation, rerank</description></item>
 </channel></rss>"""
 
 
-S2_CALLS = []
+OA_SEARCHES = []   # High impact searches
+FAIL_ONCE = set()   # searches that fail on their next call
+MEDRAG = "https://doi.org/10.18653/v1/2025.acl-long.1"
+FAST = "https://doi.org/10.1038/s41746-026-00001-x"
+
+
+def inverted(text):
+    out = {}
+    for i, w in enumerate(text.split()):
+        out.setdefault(w, []).append(i)
+    return out
+
+
+def work(doi, title, abstract, cit, date, venue="Some Journal"):
+    return {"id": "https://openalex.org/W" + str(zlib.crc32(doi.encode())), "doi": doi, "title": title,
+            "publication_date": date, "publication_year": int(date[:4]), "cited_by_count": cit,
+            "abstract_inverted_index": inverted(abstract), "primary_location": {"source": {"display_name": venue}}}
+
+
+def fake_openalex(url):
+    flt = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["filter"][0]
+    if "title_and_abstract.search" in flt:
+        OA_SEARCHES.append(url)
+        for q in list(FAIL_ONCE):
+            if q in flt:
+                FAIL_ONCE.discard(q)
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        rows = [work(MEDRAG, "Medical Graph RAG: graph retrieval-augmented generation",
+                     "Retrieval augmented generation over a medical knowledge graph, with reranking.", 300, "2025-07-01", "ACL"),
+                work("https://doi.org/10.1/low", "A barely cited retrieval paper", "retrieval", 5, "2025-01-01")]
+    elif "cited_by_count" in flt:
+        rows = [work(FAST, "Agentic retrieval-augmented generation with reranking in hospitals",
+                     "A retrieval augmented generation agent with a reranker.", 40, (NOW - timedelta(days=20)).strftime("%Y-%m-%d"))]
+    elif "issn" in flt:
+        rows = []
+    else:   # all core journals
+        rows = [work("https://doi.org/10.1/core1", "Learned reranking for retrieval-augmented generation in journals",
+                     "We improve retrieval augmented generation with a reranker.", 0, NOW.strftime("%Y-%m-%d"), "Information Fusion")]
+    return json.dumps({"meta": {"count": len(rows)}, "results": rows}).encode()
 
 
 def fake_fetch(url, timeout=30, headers=None, data=None, retries=2):
-    if "api.semanticscholar.org" in url:
-        S2_CALLS.append(url)
-        return json.dumps({"data": [
-            {"paperId": "abc", "title": "Medical Graph RAG: graph retrieval-augmented generation", "year": 2024,
-             "abstract": "Retrieval augmented generation over a medical knowledge graph, with reranking.",
-             "venue": "ACL", "citationCount": 300, "externalIds": {"ArXiv": "2408.04187"}},
-            {"paperId": "low", "title": "A barely cited retrieval paper", "citationCount": 5}]}).encode()
+    if "api.openalex.org/works" in url:
+        return fake_openalex(url)
     if "export.arxiv.org" in url:
         q = dict(p.split("=") for p in url.split("?", 1)[1].split("&"))
         return arxiv_xml(int(q["start"]), int(q["max_results"])).encode()
@@ -149,15 +183,16 @@ def fake_fetch(url, timeout=30, headers=None, data=None, retries=2):
             d = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
             return json.dumps([
                 {"paper": {"id": "2611.00003", "title": "HF copy", "summary": "x", "upvotes": 150,
-                           "githubStars": 900, "publishedAt": d}},
+                           "githubStars": 1200, "publishedAt": d}},
                 {"paper": {"id": "2611.99999", "title": "Agentic retrieval only on HF",
                            "summary": "retrieval agent", "upvotes": 12, "publishedAt": d}}]).encode()
         raise urllib.error.HTTPError(url, 500, "boom", {}, None)   # other days fail: must be tolerated
-    if "hn.algolia.com/api/v1/search_by_date" in url:
+    if "hn.algolia.com/api/v1/search_by_date" in url and "query=arxiv.org" in url:
         return json.dumps({"hits": [{"url": "https://arxiv.org/abs/2611.00005v2", "points": 200}]}).encode()
-    if "hn.algolia.com/api/v1/search?" in url:
-        return json.dumps({"hits": [{"title": "Show HN: retrieval augmented generation toolkit",
-                                     "url": "https://example.com/hn1", "points": 50,
+    if "hn.algolia.com/api/v1/search_by_date" in url:   # big stories since the last run
+        assert "points%3E%3D100" in url and "created_at_i%3E" in url, url
+        return json.dumps({"hits": [{"title": "Show HN: RAG toolkit, retrieval augmented generation with a reranker",
+                                     "url": "https://example.com/hn1", "points": 550,
                                      "created_at": NOW.isoformat()}]}).encode()
     if "importai.substack.com" in url:
         return NEWSLETTER.encode()
@@ -175,12 +210,19 @@ def fake_fetch(url, timeout=30, headers=None, data=None, retries=2):
 
 # ---------------------------------------------------------------- tests
 def unit_tests():
-    assert rank.percentile_ranks([5, 5, 5]) == [50, 50, 50]
-    assert rank.percentile_ranks([1, 2, 3]) == [0, 50, 100]
-    assert rank.percentile_ranks([7]) == [50]
-    assert rank.hotness({}) == 0 and rank.hotness({"up": 150, "hn": 300, "st": 1500, "men": ["a", "b"]}) == 100
+    assert rank.relevance(0.70) == 0 and rank.relevance(0.95) == 100 and rank.relevance(0.84) == 60
+    two = [{"id": "llm", "group": "topic"}, {"id": "energy", "group": "field"}]
+    assert rank.area_relevance([0.85, 0.86], two)["energy"] > 60, "an AI paper counts for its field"
+    assert rank.area_relevance([0.81, 0.86], two)["energy"] == 0, "a non-AI paper does not count for a field"
+    assert not rank.is_hot({}) and not rank.is_hot({"st": 999, "hn": 499, "men": ["a"]})
+    assert rank.is_hot({"st": 1000}) and rank.is_hot({"hn": 500}) and rank.is_hot({"men": ["a", "b"]})
+    assert openalex.abstract({"b": [1], "a": [0], "c": [2, 3]}) == "a b c c" and openalex.abstract(None) == ""
     rows = rank.parse_llm_json('noise ```json\n{"results":[{"id":"i1","sig":5}]}\n``` tail')
     assert rows[0]["id"] == "i1"
+    rows = rank.parse_llm_json('<think>maybe {"results": []}?</think>{"results":[{"id":"i2","sig":5}]}')
+    assert rows[0]["id"] == "i2", "reasoning before the answer is ignored"
+    rows = rank.parse_llm_json('{"results":[{"id":"i1","sig":5,"why":"a "quoted" word"},{"id":"i2","sig":6,"why":"fine"}]}')
+    assert [r["id"] for r in rows] == ["i2"], "one broken row does not lose the batch"
     for bad in ("no json here", '{"x":1}'):
         try:
             rank.parse_llm_json(bad)
@@ -195,6 +237,8 @@ def unit_tests():
 def make_root():
     tmp = Path(tempfile.mkdtemp(prefix="digest_test_"))
     feeds = json.loads((ROOT / "feeds.json").read_text())
+    for s in feeds["sources"]:
+        s["enabled"] = True                         # exercise every reader, even ones switched off
     feeds["sources"][0]["page_size"] = 25          # exercise pagination (60 items -> 3 pages)
     feeds["sources"][0]["keep_top"] = 20
     (tmp / "feeds.json").write_text(json.dumps(feeds))
@@ -218,8 +262,9 @@ def main():
     for k in Fake.stats:
         Fake.stats[k] = 0
 
-    with mock.patch("digest.sources.fetch", fake_fetch), mock.patch("digest.landmarks.fetch", fake_fetch), \
-            mock.patch("time.sleep"):
+    # the fake embeddings spread similarities far wider than E5's narrow band: rescale to match
+    with mock.patch("digest.sources.fetch", fake_fetch), mock.patch("digest.openalex.fetch", fake_fetch), \
+            mock.patch("time.sleep"), mock.patch.multiple(rank, REL_LO=0.40, REL_HI=0.80, FIELD_GATE=0.40):
         # ---- run 1: everything works (one LLM batch is garbage) ----
         root = make_root()
         res = build.run(root, NOW, fpt, log=lambda *a: None)
@@ -228,25 +273,32 @@ def main():
         assert len(res["failed"]) >= 10, "unreachable RSS feeds must be reported, not fatal"
         assert not res["flags"].get("relevance"), res["flags"]
         hot = state["arxiv:2611.00003"]
-        assert hot["sg"]["up"] == 150 and hot["sg"]["st"] == 900 and hot["sg"]["men"] == ["import-ai"], hot["sg"]
-        assert hot["hot"] >= 60 and hot["sig"] == 9 and hot["must"] is True, hot
+        assert hot["sg"]["up"] == 150 and hot["sg"]["st"] == 1200 and hot["sg"]["men"] == ["import-ai"], hot["sg"]
+        assert hot["hot"] is True and hot["sig"] == 9 and hot["must"] is True, hot
+        assert hot["f"] == NOW.isoformat(), "first-seen time drives the NEW marker"
+        assert state["https://example.com/hn1"]["hot"] is True, "500+ HN points is hot"
         assert state["arxiv:2611.00005"]["sg"]["hn"] == 200 if "arxiv:2611.00005" in state else True
         assert "arxiv:2611.99999" in state, "HF-only paper must be added"
         assert state["arxiv:2611.99999"]["u"].startswith("https://arxiv.org/abs/"), "links go to the original site"
         rag = [v for v in state.values() if "retrieval-augmented" in v["t"]]
         assert rag and all(v["rel"]["rag"] >= 85 for v in rag), [v["rel"]["rag"] for v in rag]
         repo = state["https://github.com/acme/rag-kit"]
-        assert repo["k"] == "repo" and repo["sg"]["st"] == 800, repo
+        assert repo["k"] == "repo" and repo["sg"]["st"] == 800 and repo["hot"] is False, "800 stars is not hot"
+        core = state["https://doi.org/10.1/core1"]
+        assert core["v"] == "Information Fusion" and core["k"] == "research" and "reranker" in core["sn"], core
         full = json.loads((root / "data" / "state.json").read_text())
         jmlr = state["https://jmlr.org/papers/v27/1.html"]
         assert jmlr["d"] == NOW.isoformat() and jmlr["id"] in full["archive"], "undated feed: dated when first seen"
         marks = full["landmarks"]
-        med = marks["arxiv:2408.04187"]
-        assert med["cit"] == 300 and "rag" in med["areas"] and len(med["areas"]) <= 2, med
-        assert "s2:low" not in marks, "papers under the citation minimum are not high impact"
-        assert marks["arxiv:2611.00003"]["via"] == "breakthrough", "a MUST READ becomes a permanent breakthrough"
-        s2_calls = len(S2_CALLS)
-        assert s2_calls == sum(len(a["landmarks"]) for a in AREAS)
+        med = marks[MEDRAG]
+        assert med["cit"] == 300 and med["u"] == MEDRAG and med["v"] == "ACL" and "rag" in med["areas"] and len(med["areas"]) <= 2, med
+        assert "https://doi.org/10.1/low" not in marks, "papers under the citation minimum are not high impact"
+        assert marks["arxiv:2611.00003"]["via"] == "breakthrough", "a hot MUST READ becomes a permanent breakthrough"
+        oa_calls = len(OA_SEARCHES)
+        assert oa_calls == sum(len(a["landmarks"]) for a in AREAS)
+        fast = full["cited"][FAST]
+        assert fast["cit"] == 40 and fast["rel"]["rag"] >= 60 and "reranker" in fast["sn"], fast
+        assert full["v"] == build.STATE_VERSION
         unscored = [v for v in state.values() if v["sig"] is None]
         assert unscored and all(v["tries"] == 1 for v in unscored[:1]), "garbage batch should leave retries"
         assert Fake.stats["bad_prefix"] == 0 and Fake.stats["bad_auth"] == 0, Fake.stats
@@ -262,7 +314,7 @@ def main():
         evil = state2["javascript:alert(1)"]
         assert evil["sig"] == 10, evil          # the fake model said 14: must be clamped to 10
         assert evil["must"] is False, "must needs the model's own flag, not just a high score"
-        assert len(S2_CALLS) == s2_calls, "landmarks are refreshed weekly, not on every run"
+        assert len(OA_SEARCHES) == oa_calls, "landmarks are refreshed weekly, not on every run"
         print("run 2 OK: nothing re-embedded, retries scored")
 
         # ---- page output ----
@@ -272,7 +324,9 @@ def main():
         assert (docs / "_headers").exists() and "noindex" in (docs / "_headers").read_text()
         assert {t["id"] for t in pool["types"]} == {"research", "blog", "newsletter", "magazine", "community", "repo"}
         assert len(pool["areas"]) == len(AREAS) and pool["items"]
-        assert {m["id"] for m in pool["landmarks"]} >= {"arxiv:2408.04187", "arxiv:2611.00003"}
+        assert {m["id"] for m in pool["landmarks"]} >= {MEDRAG, "arxiv:2611.00003"}
+        assert [c["id"] for c in pool["cited"]] == [FAST]
+        assert {a["group"] for a in pool["areas"]} == {"topic", "field"}
         print("page OK:", len(html) // 1024, "KB html")
 
         # ---- ranking logic in the browser code, run under node ----
@@ -287,15 +341,39 @@ def main():
         (root / "areas.json").write_text(json.dumps({"areas": areas_new}))
         for minutes in (10, 15):
             build.run(root, NOW + timedelta(minutes=minutes), fpt, log=lambda *a: None)
-        assert len(S2_CALLS) == s2_calls + 1, "only the new area is searched, and not again"
+        assert len(OA_SEARCHES) == oa_calls + 1, "only the new area is searched, and not again"
         (root / "areas.json").write_text(json.dumps({"areas": AREAS}))
+
+        # ---- a week later one search fails: that area is tried again the next run, the rest wait ----
+        FAIL_ONCE.add('"deepfake detection"')
+        week = NOW + timedelta(days=8)
+        build.run(root, week, fpt, log=lambda *a: None)
+        before = len(OA_SEARCHES)
+        build.run(root, week + timedelta(minutes=5), fpt, log=lambda *a: None)
+        security = next(a for a in AREAS if a["id"] == "security")
+        assert len(OA_SEARCHES) - before == len(security["landmarks"]), "only the failed area is searched again"
+        print("landmark retry OK")
 
         # ---- a month later: daily items are gone, high-impact papers stay ----
         build.run(root, NOW + timedelta(days=30), fpt, log=lambda *a: None)
         later = json.loads((root / "data" / "state.json").read_text())
         assert "arxiv:2611.00003" not in later["items"]
-        assert {"arxiv:2408.04187", "arxiv:2611.00003"} <= set(later["landmarks"]), "high impact is never removed"
+        assert {MEDRAG, "arxiv:2611.00003"} <= set(later["landmarks"]), "high impact is never removed"
         print("high impact OK:", len(later["landmarks"]), "kept after 30 days")
+
+        # ---- a state from before v2 starts the pool again, keeping breakthroughs only ----
+        root4 = make_root()
+        (root4 / "data").mkdir()
+        (root4 / "data" / "state.json").write_text(json.dumps({
+            "items": {"old": {"id": "old", "t": "old", "d": NOW.isoformat(), "s": "arxiv", "rel": {"rag": 99}}},
+            "seen": {"x": "2026-11-04"}, "archive": {"y": "2026-11-01"}, "landmarks_at": NOW.isoformat(),
+            "landmarks": {"s2:a": {"id": "s2:a", "t": "A preprint", "via": "cited", "areas": ["rag"]},
+                          "b": {"id": "b", "t": "A breakthrough", "u": "https://x.org/b", "via": "breakthrough", "areas": ["rag"]}}}))
+        build.run(root4, NOW, fpt, log=lambda *a: None)
+        mig = json.loads((root4 / "data" / "state.json").read_text())
+        assert "old" not in mig["items"] and "s2:a" not in mig["landmarks"] and "b" in mig["landmarks"], "migration"
+        assert "y" in mig["archive"] and MEDRAG in mig["landmarks"], "archive kept, High impact searched again"
+        print("migration OK")
 
         # ---- fallback: no API key at all ----
         root2 = make_root()
