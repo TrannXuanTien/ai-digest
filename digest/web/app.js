@@ -101,7 +101,8 @@
   const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme", VISIT_KEY = "aidigest.visit", SORT_KEY = "aidigest.sort";
   const IMPACT_SHOWN = 6;
   const INTRO = {
-    week: "The best items of the last 7 days for the interests you picked, refreshed every Monday and Thursday. Items marked New arrived since your last visit.",
+    week: "This week's edition for your interests, section by section, refreshed every Monday and Thursday. Items marked New arrived since your last visit.",
+    foryou: "Your top picks of the last 7 days, ranked by relevance to your interests and significance. Must reads, the rare items the LLM rates 9 or 10 out of 10, come first.",
     hot: "Exceptional attention right now (1,000+ GitHub stars, 500+ Hacker News points or picked by 2+ newsletters), then recent journal papers that are already widely cited.",
     impact: "Landmark papers: the most-cited journal articles of recent years in each area, plus every must read that turned out hot. Kept permanently.",
     search: "Search everything in the digest, including the High impact papers.",
@@ -174,6 +175,8 @@
     community: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
     repo: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
     moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z",
+    bookmark: "M6 3h12v18l-6-4-6 4z",
+    sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
     contrast: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 18a6 6 0 0 0 0-12z",
     sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
     flame: "M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-3 .5 1.5 1.5 2 2 2 0-3-1-5 1-8z",
@@ -286,17 +289,17 @@
     return b;
   }
 
-  function card(x) {
-    const it = x.it;
-    const root = el("article", "card" + (x.must ? " must" : ""));
-    const r1 = el("div", "row1");
+  function where(it) { return it.v || (srcOf[it.s] || {}).name || it.s; }
+  // badges, the citation line and the score: the same on every story, card or front page
+  function metaRow(x, withScore) {
+    const it = x.it, r1 = el("div", "row1");
     if (isNew(it, since)) r1.appendChild(badge("New", "new"));
     if (x.must) r1.appendChild(badge("Must read", "must"));
     if (it.hot) r1.appendChild(badge("Hot", "hot", "flame"));
-    const c = cite([SHORT[it.k] || it.k, it.v || (srcOf[it.s] || {}).name || it.s, fmtAge(it)]);
+    const c = cite([SHORT[it.k] || it.k, where(it), fmtAge(it)]);
     c.prepend(tdot(it.k));
     r1.append(c, el("span", "spacer"));
-    if (it.sig != null) {
+    if (withScore && it.sig != null) {
       const sc = el("span", "score");
       sc.title = "LLM significance score";
       const m = el("span", "meter"), i = el("i");
@@ -305,7 +308,13 @@
       sc.append(m, document.createTextNode(it.sig + "/10"));
       r1.appendChild(sc);
     }
-    root.append(r1, titleLink(it.t, it.u));
+    return r1;
+  }
+
+  function card(x) {
+    const it = x.it;
+    const root = el("article", "card" + (x.must ? " must" : ""));
+    root.append(metaRow(x, true), titleLink(it.t, it.u));
     if (it.why) root.appendChild(why(it.why));
     if (it.sn) root.appendChild(abstract(it.sn));
 
@@ -341,12 +350,106 @@
     return root;
   }
 
+  // ---------- front page (This week) ----------
+  // Like a newspaper, each section has its own top stories (same ranking, its own post types)
+  const SECTIONS = [["Research", ["research"], "toc", 12], ["Industry & blogs", ["blog", "newsletter", "magazine"], "tiles", 6],
+    ["Repos & community", ["repo", "community"], "mini", 6]];
+  // The feed's own image, loaded from the publisher. No image, or a broken one: no picture, never a placeholder
+  function picture(it, cls) {
+    if (!/^https:\/\//i.test(it.img || "")) return null;
+    const f = el("div", "pic " + cls), img = el("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => f.remove());
+    img.src = it.img;
+    f.appendChild(img);
+    return f;
+  }
+  function headline(it, cls) {
+    const h = el("h3", cls), a = el("a", null, it.t);
+    a.href = safeUrl(it.u);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    h.appendChild(a);
+    return h;
+  }
+  function deck(text) {
+    const p = el("p", "deck");
+    p.append(el("b", null, "Why it matters: "), document.createTextNode(text));
+    return p;
+  }
+  function story(x, cls, pic, score) {
+    const a = el("article", cls + (x.must ? " must" : ""));
+    if (pic) a.appendChild(pic);
+    a.append(metaRow(x, score), headline(x.it, cls === "lead" ? "h-lead" : "h-second"));
+    if (x.it.why) a.appendChild(deck(x.it.why));
+    return a;
+  }
+
+  function renderFront(list, rows, now) {
+    const [lead, ...rest] = rows;
+    const front = el("section", "front"), seconds = el("div", "seconds");
+    const L = story(lead, "lead", picture(lead.it, "wide"), true);
+    if (lead.it.sn) L.appendChild(el("p", "lede", lead.it.sn));   // the lead tells its whole story, no clamp
+    for (const x of rest.slice(0, 2)) seconds.appendChild(story(x, "second", picture(x.it, "thumb"), false));
+    front.append(L, seconds);
+    list.appendChild(front);
+    const shown = new Set(rows.slice(0, 3).map((x) => x.it.id));
+    for (const [title, kinds, kind, cap] of SECTIONS) {
+      const allowed = kinds.filter((k) => !prefs.types.length || prefs.types.indexOf(k) >= 0);
+      if (!allowed.length) continue;
+      const best = rankWeek(pool.items, { ...prefs, types: allowed }, now).filter((x) => !shown.has(x.it.id));
+      const xs = (sortBy === "new" ? byNewest(best) : best).slice(0, cap);
+      if (!xs.length) continue;
+      const s = el("section", "sect"), h = el("div", "sec");
+      h.append(el("h2", null, title), el("span", null, xs.length + (xs.length === 1 ? " item" : " items")));
+      s.appendChild(h);
+      if (kind === "toc") {
+        const ol = el("ol", "toc");
+        xs.forEach((x, i) => {
+          const li = el("li", x.must ? "must" : null), body = el("div");
+          body.append(metaRow(x, true), headline(x.it, "h-toc"));
+          if (x.it.why) body.appendChild(deck(x.it.why));
+          li.append(el("span", "toc-n", String(i + 1)), body);
+          ol.appendChild(li);
+        });
+        s.appendChild(ol);
+      } else if (kind === "tiles") {
+        const g = el("div", "grid3");
+        for (const x of xs) g.appendChild(story(x, "tile", picture(x.it, "thumb"), false));
+        s.appendChild(g);
+      } else {
+        const ul = el("ul", "mini");
+        for (const x of xs) {
+          const li = el("li");
+          li.append(metaRow(x, true), headline(x.it, "h-mini"));
+          ul.appendChild(li);
+        }
+        s.appendChild(ul);
+      }
+      list.appendChild(s);
+    }
+  }
+
   // ---------- middle column ----------
   function empty(list, msg) { list.appendChild(el("div", "empty", msg)); }
   function section(list, title, note) {
     const h = el("div", "sec");
     h.append(el("h2", null, title), el("span", null, note));
     list.appendChild(h);
+  }
+
+  function renderForYou(list, now) {
+    const picks = rankWeek(pool.items, prefs, now);
+    if (!picks.length) return empty(list, "Nothing matched your interests this week");
+    const musts = picks.filter((x) => x.must), rest = picks.filter((x) => !x.must);
+    const order = (xs) => (sortBy === "new" ? byNewest(xs) : xs);
+    section(list, "Must reads", musts.length ? musts.length + (musts.length === 1 ? " item" : " items") : "none this week");
+    for (const x of order(musts)) list.appendChild(card(x));
+    section(list, "Picked for you", rest.length + (rest.length === 1 ? " item" : " items"));
+    for (const x of order(rest)) list.appendChild(card(x));
   }
 
   function renderHot(list) {
@@ -412,42 +515,16 @@
     }
     if (!prefs.areas.length) return empty(list, "Pick at least one topic or field under “Your interests” to see your digest");
     if (tab === "hot") return renderHot(list);
+    if (tab === "foryou") return renderForYou(list, now);
     const best = rankWeek(pool.items, prefs, now), rows = sortBy === "new" ? byNewest(best) : best;
     if (!rows.length) return empty(list, "Nothing matched your interests this week");
-    for (const x of rows) list.appendChild(card(x));
+    renderFront(list, rows, now);
   }
 
   // ---------- right column ----------
   function renderRail() {
-    const ol = $("mustList");
-    ol.replaceChildren();
-    const musts = prefs.areas.length ? rankWeek(pool.items, prefs, Date.now()).filter((x) => x.must) : [];
-    if (!musts.length) ol.appendChild(el("li", "none", "No must reads for your interests this week"));
-    for (const x of musts) {
-      const li = el("li");
-      const a = el("a", null, x.it.t);
-      a.href = safeUrl(x.it.u);
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      const sm = el("small");
-      sm.appendChild(cite([x.it.v || (srcOf[x.it.s] || {}).name || x.it.s, x.it.sig != null && x.it.sig + "/10"]));
-      li.append(a, sm);
-      ol.appendChild(li);
-    }
-    const stats = $("stats");
-    stats.replaceChildren();
-    const counts = pool.types.map((t) => ({ t, n: pool.items.filter((it) => it.k === t.id).length }));
-    counts.push({ t: { id: "impact", label: "High impact" }, n: marks.length });
-    const max = Math.max(1, ...counts.map((c) => c.n));
-    for (const c of counts) {
-      const row = el("div", "bar");
-      const track = el("span", "track"), fill = el("i");
-      fill.style.width = (100 * c.n / max) + "%";
-      if (c.t.id !== "impact") fill.style.setProperty("--c", "var(--t-" + c.t.id + ")");
-      track.appendChild(fill);
-      row.append(el("span", null, c.t.label), track, el("span", "v", String(c.n)));
-      stats.appendChild(row);
-    }
+    const counts = pool.types.map((t) => fmtNum(pool.items.filter((it) => it.k === t.id).length) + " " + t.label.toLowerCase());
+    stats.textContent = "In the digest: " + counts.concat(fmtNum(marks.length) + " high-impact papers").join(" · ");
   }
 
   function renderHeader() {
@@ -489,24 +566,42 @@
     const when = { weekday: "short", day: "numeric", month: "short" };
     $("greet").textContent = weekTitle(gen);
     $("hdate").textContent = "Updated " + new Date(gen).toLocaleString("en-GB", { ...when, hour: "2-digit", minute: "2-digit" }) +
-      " · next update " + nextRun(gen).toLocaleDateString("en-GB", when);
+      " · next issue " + nextRun(gen).toLocaleDateString("en-GB", when);
     const week = prefs.areas.length ? rankWeek(pool.items, prefs, now) : [];
     const fresh = since != null ? week.filter((x) => isNew(x.it, since)).length
       : pool.items.filter((it) => ageDays(it, now) <= 1).length;
-    const mustN = week.filter((x) => x.must).length;   // the red pencil only when there is something to read
+    const mustN = week.filter((x) => x.must).length;
     const figs = [
-      [week.length, "Picked for you"],
-      [mustN, "Must reads", mustN ? "lead" : null],
+      [week.length, "Picked for you", "foryou"],
+      [mustN, "Must reads", "foryou"],
       [fresh, since != null ? "New since your last visit" : "New in the last day"],
-      [marks.length, "High-impact papers"],
+      [marks.length, "High-impact papers", "impact"],
     ];
-    const box = $("hstats");
-    box.replaceChildren();
-    for (const [n, label, cls] of figs) {
-      const d = el("div", cls);
-      d.append(el("dt", null, label), el("dd", null, String(n)));
-      box.appendChild(d);
-    }
+    const tally = $("hstats");
+    tally.replaceChildren();
+    figs.forEach(([n, label, to], i) => {
+      if (i) tally.appendChild(document.createTextNode(" · "));
+      const text = n + " " + label.toLowerCase();
+      if (!to) return tally.appendChild(document.createTextNode(text));
+      const b = el("button", null, text);
+      b.type = "button";
+      b.addEventListener("click", () => go(to));
+      tally.appendChild(b);
+    });
+  }
+
+  // Switching tabs or sort only redraws the list: no full-page redraw, no scrolling
+  function go(to) {
+    tab = to;
+    history.replaceState(null, "", "#" + tab);
+    renderList();
+    syncTabs();
+  }
+  function syncTabs() {
+    document.querySelectorAll(".tab").forEach((t) =>
+      t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false"));
+    $("sort").hidden = ["week", "foryou", "hot"].indexOf(tab) < 0;
+    $("sort").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.sort === sortBy ? "true" : "false"));
   }
 
   function renderAll() {
@@ -514,10 +609,7 @@
     renderHero();
     renderList();
     renderRail();
-    document.querySelectorAll(".tab").forEach((t) =>
-      t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false"));
-    $("sort").hidden = tab !== "week" && tab !== "hot";
-    $("sort").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.sort === sortBy ? "true" : "false"));
+    syncTabs();
   }
 
   function init() {
@@ -532,10 +624,16 @@
       try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
       applyTheme(next);
     });
-    $("filtersBtn").addEventListener("click", () => {
-      const open = $("side").classList.toggle("open");
+    const drawer = (open) => {
+      $("side").classList.toggle("open", open);
+      $("scrim").classList.toggle("on", open);
       $("filtersBtn").setAttribute("aria-expanded", open ? "true" : "false");
-    });
+      if (open) $("sideClose").focus();
+    };
+    $("filtersBtn").addEventListener("click", () => drawer(!$("side").classList.contains("open")));
+    $("sideClose").addEventListener("click", () => drawer(false));
+    $("scrim").addEventListener("click", () => drawer(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("side").classList.contains("open")) drawer(false); });
     $("areasAll").addEventListener("click", () => { prefs.areas = pool.areas.map((a) => a.id); changed(); });
     $("areasNone").addEventListener("click", () => { prefs.areas = []; changed(); });
     $("srcAll").addEventListener("click", () => { prefs.sources = pool.sources.map((s) => s.id); changed(); });
@@ -543,13 +641,13 @@
     const fromHash = () => { const h = OLD_TABS[location.hash.slice(1)] || location.hash.slice(1); if (INTRO[h]) tab = h; };
     fromHash();
     window.addEventListener("hashchange", () => { fromHash(); renderAll(); });
-    document.querySelectorAll(".tab").forEach((t) =>
-      t.addEventListener("click", () => { tab = t.dataset.tab; history.replaceState(null, "", "#" + tab); renderAll(); }));
+    document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => go(t.dataset.tab)));
     $("q").addEventListener("input", renderList);
     $("sort").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
       sortBy = b.dataset.sort;
       try { localStorage.setItem(SORT_KEY, sortBy); } catch (e) { /* ignore */ }
-      renderAll();
+      renderList();
+      syncTabs();
     }));
     renderAll();
   }

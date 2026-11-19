@@ -1,6 +1,6 @@
 """Source readers.  Each reader returns (items, signals).
 
-item   = {id, title, url, date, text, mentions, cats, comment, hf}
+item   = {id, title, url, date, text, mentions, cats, comment, hf, img}
 signal = {item_id: {"up": hf upvotes, "st": github stars, "hn": hacker news points, "cit": citations}}
 
 Only feeds and public APIs are used: no page scraping, no PDF downloads.
@@ -17,6 +17,28 @@ from . import openalex
 from .util import arxiv_ids, child_text, clip, fetch, item_key, local, parse_date, strip_html
 
 TEXT_CHARS = 1800   # abstract text kept for embedding (the embedding model reads at most 512 tokens)
+IMG_TAG = re.compile(r"<img\b[^>]*>", re.I)
+IMG_SRC = re.compile(r'\bsrc="(https://[^"]+)"', re.I)
+
+
+def feed_image(el, raw):
+    """The post's picture as the feed gives it (media tags, an image enclosure, or the first <img>).
+
+    Only the address is kept; the page loads it from the publisher. https only, no tracking pixels.
+    """
+    for c in el.iter():
+        tag, url = local(c.tag), c.get("url") or ""
+        if not url.startswith("https://"):
+            continue
+        kind = c.get("type") or ""
+        if tag == "thumbnail" or (tag in ("content", "enclosure") and (kind.startswith("image") or c.get("medium") == "image")):
+            return url
+    for m in IMG_TAG.finditer(raw or ""):
+        tag = m.group(0)
+        src = IMG_SRC.search(tag)
+        if src and not re.search(r'\b(width|height)="1"', tag):
+            return src.group(1)
+    return ""
 
 
 def read_rss(src, now):
@@ -44,6 +66,7 @@ def read_rss(src, now):
             "date": parse_date(child_text(el, "pubDate", "published", "updated", "date")) or now,
             "text": clip(strip_html(raw), TEXT_CHARS),
             "mentions": arxiv_ids(raw),
+            "img": feed_image(el, raw),
         })
     return items, {}
 
@@ -167,6 +190,7 @@ def read_github(src, now):
                 "date": parse_date(r.get("created_at")) or now,
                 "text": clip(" ".join([r.get("description") or "", "Topics:", *r.get("topics", [])]), TEXT_CHARS),
                 "mentions": [],
+                "img": "https://opengraph.githubassets.com/1/" + r["full_name"],   # GitHub's own preview card
             }
     if not ok:
         raise RuntimeError("no GitHub search response")

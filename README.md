@@ -60,6 +60,11 @@ Cloudflare changes menu names and free-plan limits from time to time; check the 
 ### 6. Run it
 GitHub -> Actions -> *AI digest* -> **Run workflow**. After that it runs every Monday and Thursday by itself.
 
+## Changing the page only
+The page is `digest/web/` (template, script, fonts). To try a change without crawling or LLM calls:
+`python build.py --page-only` rebuilds `docs/` from `data/state.json`, then `python -m http.server 8000 --bind 127.0.0.1 -d docs` and open http://127.0.0.1:8000.
+To publish it: push, then GitHub -> Actions -> *AI digest* -> **Run workflow** with **Page only** ticked.
+
 ## Tuning
 - **Too noisy / too quiet:** change `keep_top` and `min_rel` per source in `feeds.json`, or the thresholds `REL_MIN`, `TOP_N`, `MUST_CAP` at the top of `digest/web/app.js`.
 - **Relevance scale:** `REL_LO`, `REL_HI` and `FIELD_GATE` at the top of `digest/rank.py`, calibrated on 774 real items (60 = cosine 0.840). Re-check them if you change the embedding model: they are specific to `multilingual-e5-large`.

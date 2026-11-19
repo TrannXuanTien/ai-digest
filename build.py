@@ -175,6 +175,7 @@ def run(root, now, fpt, log=print):
             **({"cats": it["cats"]} if it.get("cats") else {}),
             **({"cm": it["comment"]} if it.get("comment") else {}),
             **({"v": it["venue"]} if it.get("venue") else {}),
+            **({"img": it["img"]} if it.get("img") else {}),
         }
     for it in new:
         seen[it["id"]] = today

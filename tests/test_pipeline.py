@@ -218,6 +218,12 @@ def unit_tests():
     assert rank.is_hot({"st": 1000}) and rank.is_hot({"hn": 500}) and rank.is_hot({"men": ["a", "b"]})
     assert openalex.abstract({"b": [1], "a": [0], "c": [2, 3]}) == "a b c c" and openalex.abstract(None) == ""
     assert openalex.venue("Physical review. D/Physical review. D.") == "Physical review. D" and openalex.venue("A/B") == "A/B"
+    import xml.etree.ElementTree as ET
+    media = ET.fromstring('<item xmlns:media="http://search.yahoo.com/mrss/"><media:thumbnail url="https://x.org/t.jpg"/></item>')
+    assert sources.feed_image(media, "") == "https://x.org/t.jpg"
+    plain = ET.fromstring("<item/>")
+    assert sources.feed_image(plain, '<img src="https://x.org/px.gif" width="1"><img src="https://x.org/a.png">') == "https://x.org/a.png", "skip pixels"
+    assert sources.feed_image(plain, '<img src="http://x.org/a.png">') == "", "https only"
     rows = rank.parse_llm_json('noise ```json\n{"results":[{"id":"i1","sig":5}]}\n``` tail')
     assert rows[0]["id"] == "i1"
     rows = rank.parse_llm_json('<think>maybe {"results": []}?</think>{"results":[{"id":"i2","sig":5}]}')

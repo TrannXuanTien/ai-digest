@@ -29,7 +29,7 @@ def build_pool(items, marks, cited, sources, areas, flags, now):
                "sn": clip(it.get("sn", ""), 280), "rel": it["rel"], "sig": it.get("sig"),
                "why": it.get("why", ""), "must": bool(it.get("must")), "hot": bool(it.get("hot")),
                "sg": it.get("sg", {}), "f": it.get("f") or it["d"]}
-        for f in ("hf", "cats", "cm"):
+        for f in ("hf", "cats", "cm", "img"):
             if it.get(f):
                 row[f] = it[f]
         if it.get("v"):
