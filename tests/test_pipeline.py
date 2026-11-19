@@ -194,7 +194,7 @@ def fake_fetch(url, timeout=30, headers=None, data=None, retries=2):
         return json.dumps({"hits": [{"title": "Show HN: RAG toolkit, retrieval augmented generation with a reranker",
                                      "url": "https://example.com/hn1", "points": 550,
                                      "created_at": NOW.isoformat()}]}).encode()
-    if "importai.substack.com" in url:
+    if "jack-clark.net/feed" in url:
         return NEWSLETTER.encode()
     if "jmlr.org" in url:   # no dates in this feed
         return ('<?xml version="1.0"?><rss version="2.0"><channel><item><title>A retrieval-augmented '

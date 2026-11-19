@@ -20,6 +20,9 @@
   --bg:#fafafa;--panel:#fff;--raised:#f4f4f5;--ink:#171717;--ink2:#525252;--mut:#737373;
   --acc:#c2410c;--accfg:#fff;
   --shadow:0 1px 2px rgba(0,0,0,.05);
+  /* post types: one muted hue each; the red pencil stays for must reads */
+  --i-week:#c98a10;--i-hot:#d0451b;--i-impact:#8a5a9e;--i-search:#3b6fb0;
+  --t-research:#3b6fb0;--t-blog:#3d8a5f;--t-newsletter:#8a5a9e;--t-magazine:#b07a28;--t-community:#2f8b8b;--t-repo:#64748b;
   --line:color-mix(in srgb,var(--ink) 8%,transparent);--line2:color-mix(in srgb,var(--ink) 14%,transparent);
   --ease:cubic-bezier(.22,1,.36,1);
   --sans:"Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -28,10 +31,14 @@
 :root[data-theme="dark"]{
   --bg:#141415;--panel:#19191b;--raised:#232325;--ink:#ededed;--ink2:#a1a1a6;--mut:#85858b;
   --acc:#ff8a5b;--accfg:#141415;--shadow:none;
+  --i-week:#e6ad45;--i-hot:#ff7a4d;--i-impact:#c095d3;--i-search:#7ea6dc;
+  --i-week:#e6ad45;--i-hot:#ff7a4d;--i-impact:#c095d3;--i-search:#7ea6dc;
+  --t-research:#7ea6dc;--t-blog:#71c294;--t-newsletter:#c095d3;--t-magazine:#deaa5c;--t-community:#62c0bf;--t-repo:#9aa7b8;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141415;--panel:#19191b;--raised:#232325;--ink:#ededed;--ink2:#a1a1a6;--mut:#85858b;
   --acc:#ff8a5b;--accfg:#141415;--shadow:none;
+  --t-research:#7ea6dc;--t-blog:#71c294;--t-newsletter:#c095d3;--t-magazine:#deaa5c;--t-community:#62c0bf;--t-repo:#9aa7b8;
 }}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -70,7 +77,7 @@ h1{font-size:15px;line-height:20px;font-weight:500;margin:0;white-space:nowrap}
 .opt:hover{background:var(--raised)}
 .opt .ico{color:var(--mut)}
 .box{width:16px;height:16px;border-radius:4px;border:1px solid var(--line2);flex:none;display:grid;place-items:center;font-size:11px;line-height:1;color:var(--bg)}
-.opt[aria-pressed="true"] .box{background:var(--ink);border-color:var(--ink)}
+.opt[aria-pressed="true"] .box{--b:var(--c,var(--acc));background:color-mix(in srgb,var(--b) 16%,transparent);border-color:var(--b);color:var(--b);font-weight:600}
 .opt[aria-pressed="true"] .box::after{content:"✓"}
 .opt .lbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .opt .n{color:var(--mut);font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
@@ -91,6 +98,7 @@ details.grp[open] summary::before{transform:rotate(90deg)}
 .mast{margin:0 0 32px}
 .mast h2{font-size:28px;line-height:32px;font-weight:500;margin:0}
 .mast-d{color:var(--mut);margin-top:8px}
+.tdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c,var(--mut))}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:24px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .figs div{padding:16px 16px 16px 0;display:flex;flex-direction:column-reverse}
 .figs div+div{padding-left:16px;border-left:1px solid var(--line)}
@@ -102,7 +110,16 @@ details.grp[open] summary::before{transform:rotate(90deg)}
 .tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
 .tab{display:inline-flex;align-items:center;gap:8px;height:40px;white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 2px;color:var(--mut);cursor:pointer;font-size:14px;font-weight:500;transition:color .15s var(--ease),border-color .15s var(--ease)}
 .tab:hover{color:var(--ink)}
+.tab .ico{color:var(--ic)}
+.tab[data-tab="week"]{--ic:var(--i-week)}.tab[data-tab="hot"]{--ic:var(--i-hot)}
+.tab[data-tab="impact"]{--ic:var(--i-impact)}.tab[data-tab="search"]{--ic:var(--i-search)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.sort{margin-left:auto;display:flex;align-items:center;gap:4px;padding-left:16px}
+.sort[hidden]{display:none}
+.sort span{color:var(--mut);font-size:13px;margin-right:4px}
+.sort button{height:28px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--mut);font-size:13px;cursor:pointer;white-space:nowrap;transition:color .15s var(--ease),background-color .15s var(--ease)}
+.sort button:hover{color:var(--ink)}
+.sort button[aria-pressed="true"]{background:var(--raised);border-color:var(--line);color:var(--ink)}
 .intro{color:var(--mut);font-size:13px;margin:0 0 16px}
 input[type=search]{width:100%;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;margin-bottom:16px}
 input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
@@ -113,7 +130,7 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 .card:hover{border-color:var(--line2)}
 .card.must{box-shadow:var(--shadow),inset 2px 0 0 var(--acc)}
 .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--mut)}
-.cite{font-family:var(--mono);font-size:12px;line-height:16px;color:var(--mut);min-width:0}
+.cite{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;line-height:16px;color:var(--mut);min-width:0}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--ink2)}
 .badge.must{color:var(--acc);font-weight:600}
 .badge.new::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
@@ -154,8 +171,7 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
 .mustlist .none{color:var(--mut)}
 .bar{display:grid;grid-template-columns:120px 1fr 36px;gap:8px;align-items:center;font-size:13px;height:24px}
 .bar .track{height:4px;border-radius:2px;background:var(--raised);overflow:hidden}
-.bar .track i{display:block;height:100%;background:var(--mut)}
-.bar.lead .track i{background:var(--acc)}
+.bar .track i{display:block;height:100%;background:var(--c,var(--mut))}
 .bar .v{text-align:right;color:var(--mut);font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
 .rail p{font-size:13px;color:var(--ink2);margin:0 0 8px}
 .formula{font:12px/20px var(--mono);background:var(--raised);border-radius:8px;padding:8px 12px;color:var(--ink2)}
@@ -220,6 +236,7 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
       <button class="tab" role="tab" type="button" data-tab="hot"><span data-icon="flame"></span>Hot</button>
       <button class="tab" role="tab" type="button" data-tab="impact"><span data-icon="trophy"></span>High impact</button>
       <button class="tab" role="tab" type="button" data-tab="search"><span data-icon="search"></span>Search</button>
+      <div class="sort" id="sort" role="group" aria-label="Sort"><span>Sort</span><button type="button" data-sort="best">Best match</button><button type="button" data-sort="new">Newest</button></div>
     </nav>
     <p class="intro" id="intro"></p>
     <input type="search" id="q" placeholder="Search" autocomplete="off" hidden>
@@ -229,11 +246,6 @@ input[type=search]:focus{outline:2px solid var(--acc);outline-offset:1px}
   <aside class="rail" aria-label="Summary">
     <section class="panel"><h2>This week's must reads</h2><ol class="mustlist" id="mustList"></ol></section>
     <section class="panel"><h2>In the digest</h2><div id="stats"></div></section>
-    <section class="panel">
-      <h2>How it's ranked</h2>
-      <p>Each item is matched by meaning to your interests and graded by an LLM for significance. Hot items are always included.</p>
-      <div class="formula">0.55 × relevance<br>+ 0.45 × significance</div>
-    </section>
   </aside>
 </div>
 <footer class="foot-note">Refreshed every Monday and Thursday at 07:00 (Vietnam time) · every link opens the original source</footer>

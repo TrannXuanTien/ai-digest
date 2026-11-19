@@ -66,3 +66,9 @@ const fake = [{ id: "a", areas: ["x"], cit: 50, via: "cited" }, { id: "b", areas
 assert.deepStrictEqual(app.rankLandmarks(fake, "x").map((m) => m.id), ["c", "b", "a"], "landmark order");
 
 console.log(`app.js OK: ${week.length} this week (${musts.length} must-read), ${hot.length} hot, ${cited.length} fast-cited, ${found.length} search hits`);
+
+// "Newest" sort: same items, most recent first
+const newest = app.byNewest(week);
+assert(newest.length === week.length && newest.every((x, i) => i === 0 || Date.parse(newest[i - 1].it.d) >= Date.parse(x.it.d)), "newest first");
+assert.deepStrictEqual(new Set(newest.map((x) => x.it.id)), new Set(week.map((x) => x.it.id)), "sorting keeps the same items");
+console.log("sort OK");

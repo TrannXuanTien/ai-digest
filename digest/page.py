@@ -4,6 +4,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .openalex import venue
 from .util import clip
 
 WEB = Path(__file__).parent / "web"
@@ -28,9 +29,11 @@ def build_pool(items, marks, cited, sources, areas, flags, now):
                "sn": clip(it.get("sn", ""), 280), "rel": it["rel"], "sig": it.get("sig"),
                "why": it.get("why", ""), "must": bool(it.get("must")), "hot": bool(it.get("hot")),
                "sg": it.get("sg", {}), "f": it.get("f") or it["d"]}
-        for f in ("hf", "cats", "cm", "v"):
+        for f in ("hf", "cats", "cm"):
             if it.get(f):
                 row[f] = it[f]
+        if it.get("v"):
+            row["v"] = venue(it["v"])   # also cleans names saved before venue() existed
         rows.append(row)
     rows.sort(key=lambda r: r["d"], reverse=True)
     used_types = {s["type"] for s in sources}
@@ -43,8 +46,8 @@ def build_pool(items, marks, cited, sources, areas, flags, now):
         "items": rows,
         "landmarks": [{k: m[k] for k in ("id", "t", "u", "y", "v", "cit", "areas", "sn", "via", "why", "s", "sig", "added")
                        if m.get(k) not in (None, "")} for m in marks.values()],
-        "cited": sorted(({k: c[k] for k in ("id", "t", "u", "v", "y", "d", "sn", "rel", "cit") if c.get(k) not in (None, "")}
-                         for c in cited.values()), key=lambda c: -c.get("cit", 0)),
+        "cited": sorted(({k: venue(c[k]) if k == "v" else c[k] for k in ("id", "t", "u", "v", "y", "d", "sn", "rel", "cit")
+                          if c.get(k) not in (None, "")} for c in cited.values()), key=lambda c: -c.get("cit", 0)),
     }
 
 

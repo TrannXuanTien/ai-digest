@@ -3,6 +3,7 @@
 
   python build.py              run the whole pipeline (needs FPT_API_KEY for ranking)
   python build.py --selftest   check the FPT endpoint, model names and key
+  python build.py --page-only  rebuild docs/ from the saved state: no fetching, no embeddings, no LLM
 
 Stages: fetch (RSS, OpenAlex, HN, GitHub) -> merge community signals -> embed new items and
 score them against each area -> keep the best per source -> ask the LLM for a significance
@@ -259,7 +260,23 @@ def run(root, now, fpt, log=print):
     return {"items": len(items), "new": len(new), "scored": scored, "failed": failed, "flags": flags}
 
 
+def page_only(root):
+    """Writes the page from data/state.json and the current web files, for UI changes and previews."""
+    root = Path(root)
+    state = store.load(root / "data" / "state.json")
+    sources = [s for s in load_json(root / "feeds.json")["sources"] if s.get("enabled", True)]
+    areas = load_json(root / "areas.json")["areas"]
+    now = datetime.fromisoformat(state["updated"]) if state.get("updated") else datetime.now(timezone.utc)
+    pool = page.write(root / "docs", state["items"], state.get("landmarks", {}), state.get("cited", {}),
+                      sources, areas, {}, now)
+    return pool
+
+
 def main():
+    if "--page-only" in sys.argv:
+        pool = page_only(Path(__file__).parent)
+        print(f"Page rebuilt from saved state ({pool['generated'][:16]}): {len(pool['items'])} items.")
+        return
     fpt = FPT.from_env()
     if "--selftest" in sys.argv:
         if not fpt:

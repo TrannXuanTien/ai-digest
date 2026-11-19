@@ -51,7 +51,7 @@
       "topics": ["llm", "large-language-models", "ai-agents", "rag", "mcp", "generative-ai", "machine-learning", "deep-learning"],
       "days": 10, "min_stars": 100, "keep_top": 15 },
 
-    { "id": "import-ai", "name": "Import AI", "type": "newsletter", "reader": "rss", "url": "https://importai.substack.com/feed", "mentions": true },
+    { "id": "import-ai", "name": "Import AI", "type": "newsletter", "reader": "rss", "url": "https://jack-clark.net/feed/", "mentions": true },
     { "id": "interconnects", "name": "Interconnects", "type": "newsletter", "reader": "rss", "url": "https://www.interconnects.ai/feed", "mentions": true },
     { "id": "latent-space", "name": "Latent Space", "type": "newsletter", "reader": "rss", "url": "https://www.latent.space/feed", "mentions": true },
     { "id": "ahead-of-ai", "name": "Ahead of AI", "type": "newsletter", "reader": "rss", "url": "https://magazine.sebastianraschka.com/feed", "mentions": true },

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 0 * * 1,4"  # Monday and Thursday, 00:00 UTC = 07:00 in Vietnam
   workflow_dispatch:        # lets you run it by hand from the Actions tab
+    inputs:
+      page_only:
+        description: "Page only: redeploy the UI from the saved data (no crawling, no LLM)"
+        type: boolean
+        default: false
 
 concurrency:
   group: digest
@@ -32,11 +37,12 @@ jobs:
           # FPT_CHAT_MODEL: DeepSeek-V4.1-Flash
           # FPT_EMBED_MODEL: multilingual-e5-large
           # FPT_API_PREFIX: /v1
-        run: python build.py
+        run: python build.py ${{ inputs.page_only && '--page-only' || '' }}
 
       # Save the memory of what was already scored, before deploying, so a deploy
       # failure never causes the same items to be re-scored tomorrow.
       - name: Save state
+        if: ${{ !inputs.page_only }}
         run: |
           git config user.name "digest-bot"
           git config user.email "digest-bot@users.noreply.github.com"

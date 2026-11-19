@@ -63,6 +63,9 @@
       .sort((a, b) => (b.cit || 0) - (a.cit || 0)).slice(0, CITED_N);
   }
 
+  // "Newest" sort: the same list, most recent first (papers from journals that list late use the day found)
+  function byNewest(rows) { return rows.slice().sort((a, b) => Date.parse((b.it || b).d) - Date.parse((a.it || a).d)); }
+
   // NEW = found by the digest after the viewer's previous visit (not published after: journals list late)
   function isNew(it, sinceMs) { return sinceMs != null && Date.parse(it.f || it.d) > sinceMs; }
 
@@ -87,7 +90,7 @@
     return out;
   }
 
-  const api = { rankWeek, rankHot, rankCited, rankLandmarks, search, userRel, eligible, ageDays, isNew };
+  const api = { rankWeek, rankHot, rankCited, rankLandmarks, search, userRel, eligible, ageDays, isNew, byNewest };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; }
   if (typeof document === "undefined") return;
 
@@ -95,7 +98,7 @@
   const pool = JSON.parse(document.getElementById("pool").textContent);
   const marks = pool.landmarks || [];
   const $ = (id) => document.getElementById(id);
-  const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme", VISIT_KEY = "aidigest.visit";
+  const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme", VISIT_KEY = "aidigest.visit", SORT_KEY = "aidigest.sort";
   const IMPACT_SHOWN = 6;
   const INTRO = {
     week: "The best items of the last 7 days for the interests you picked, refreshed every Monday and Thursday. Items marked New arrived since your last visit.",
@@ -105,7 +108,7 @@
   };
   const OLD_TABS = { today: "week", rising: "hot" };   // bookmarks from before the weekly digest
   const GROUPS = [["topic", "AI topics"], ["field", "Application fields"]];
-  let tab = "week", prefs, since;
+  let tab = "week", prefs, since, sortBy = "best";
   const expanded = {};   // area id -> show all high-impact papers
 
   function loadPrefs() {
@@ -160,6 +163,7 @@
   pool.types.forEach((t) => { typeLabel[t.id] = t.label; });
   const SHORT = { research: "Paper", blog: "Blog", newsletter: "Newsletter", magazine: "News", community: "Community", repo: "Repo" };
   const DAY = 86400000;
+  function tdot(k) { const d = el("span", "tdot"); d.style.setProperty("--c", "var(--t-" + k + ")"); return d; }
 
   // small line icons (24x24, stroked with the current text colour)
   const ICONS = {
@@ -193,7 +197,7 @@
     b.type = "button";
     b.setAttribute("aria-pressed", pressed ? "true" : "false");
     b.appendChild(el("span", "box"));
-    if (ic) b.appendChild(icon(ic));
+    if (ic) b.style.setProperty("--c", "var(--t-" + ic + ")");
     b.appendChild(el("span", "lbl", label));
     if (count != null) b.appendChild(el("span", "n", String(count)));
     b.addEventListener("click", onClick);
@@ -233,7 +237,7 @@
       g.dataset.type = t.id;
       g.open = !!open[t.id];
       const sum = el("summary");
-      sum.append(el("span", null, t.label + " (" + srcs.filter((s) => prefs.sources.indexOf(s.id) >= 0).length + "/" + srcs.length + ")"));
+      sum.append(tdot(t.id), el("span", null, t.label + " (" + srcs.filter((s) => prefs.sources.indexOf(s.id) >= 0).length + "/" + srcs.length + ")"));
       g.appendChild(sum);
       const chips = el("div", "chips");
       for (const s of srcs) {
@@ -289,7 +293,9 @@
     if (isNew(it, since)) r1.appendChild(badge("New", "new"));
     if (x.must) r1.appendChild(badge("Must read", "must"));
     if (it.hot) r1.appendChild(badge("Hot", "hot", "flame"));
-    r1.append(cite([SHORT[it.k] || it.k, it.v || (srcOf[it.s] || {}).name || it.s, fmtAge(it)]), el("span", "spacer"));
+    const c = cite([SHORT[it.k] || it.k, it.v || (srcOf[it.s] || {}).name || it.s, fmtAge(it)]);
+    c.prepend(tdot(it.k));
+    r1.append(c, el("span", "spacer"));
     if (it.sig != null) {
       const sc = el("span", "score");
       sc.title = "LLM significance score";
@@ -345,7 +351,8 @@
 
   function renderHot(list) {
     const now = Date.now();
-    const hot = rankHot(pool.items, prefs, now), fast = rankCited(pool.cited, prefs);
+    let hot = rankHot(pool.items, prefs, now), fast = rankCited(pool.cited, prefs);
+    if (sortBy === "new") { hot = byNewest(hot); fast = byNewest(fast); }
     if (!hot.length && !fast.length) return empty(list, "Nothing exceptional for your interests right now");
     section(list, "Hot this week", hot.length ? hot.length + (hot.length === 1 ? " item" : " items") : "nothing yet");
     for (const x of hot) list.appendChild(card(x));
@@ -405,7 +412,7 @@
     }
     if (!prefs.areas.length) return empty(list, "Pick at least one topic or field under “Your interests” to see your digest");
     if (tab === "hot") return renderHot(list);
-    const rows = rankWeek(pool.items, prefs, now);
+    const best = rankWeek(pool.items, prefs, now), rows = sortBy === "new" ? byNewest(best) : best;
     if (!rows.length) return empty(list, "Nothing matched your interests this week");
     for (const x of rows) list.appendChild(card(x));
   }
@@ -433,9 +440,10 @@
     counts.push({ t: { id: "impact", label: "High impact" }, n: marks.length });
     const max = Math.max(1, ...counts.map((c) => c.n));
     for (const c of counts) {
-      const row = el("div", "bar" + (c.t.id === "research" ? " lead" : ""));
+      const row = el("div", "bar");
       const track = el("span", "track"), fill = el("i");
       fill.style.width = (100 * c.n / max) + "%";
+      if (c.t.id !== "impact") fill.style.setProperty("--c", "var(--t-" + c.t.id + ")");
       track.appendChild(fill);
       row.append(el("span", null, c.t.label), track, el("span", "v", String(c.n)));
       stats.appendChild(row);
@@ -508,10 +516,13 @@
     renderRail();
     document.querySelectorAll(".tab").forEach((t) =>
       t.setAttribute("aria-selected", t.dataset.tab === tab ? "true" : "false"));
+    $("sort").hidden = tab !== "week" && tab !== "hot";
+    $("sort").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.sort === sortBy ? "true" : "false"));
   }
 
   function init() {
     prefs = loadPrefs();
+    try { sortBy = localStorage.getItem(SORT_KEY) === "new" ? "new" : "best"; } catch (e) { /* storage may be blocked */ }
     since = previousVisit();
     document.querySelectorAll("[data-icon]").forEach((s) => s.replaceWith(icon(s.dataset.icon, s.dataset.class)));
     renderHeader();
@@ -535,6 +546,11 @@
     document.querySelectorAll(".tab").forEach((t) =>
       t.addEventListener("click", () => { tab = t.dataset.tab; history.replaceState(null, "", "#" + tab); renderAll(); }));
     $("q").addEventListener("input", renderList);
+    $("sort").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      sortBy = b.dataset.sort;
+      try { localStorage.setItem(SORT_KEY, sortBy); } catch (e) { /* ignore */ }
+      renderAll();
+    }));
     renderAll();
   }
   init();
