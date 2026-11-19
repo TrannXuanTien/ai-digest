@@ -217,6 +217,7 @@ def unit_tests():
     assert not rank.is_hot({}) and not rank.is_hot({"st": 999, "hn": 499, "men": ["a"]})
     assert rank.is_hot({"st": 1000}) and rank.is_hot({"hn": 500}) and rank.is_hot({"men": ["a", "b"]})
     assert openalex.abstract({"b": [1], "a": [0], "c": [2, 3]}) == "a b c c" and openalex.abstract(None) == ""
+    assert openalex.venue("Physical review. D/Physical review. D.") == "Physical review. D" and openalex.venue("A/B") == "A/B"
     rows = rank.parse_llm_json('noise ```json\n{"results":[{"id":"i1","sig":5}]}\n``` tail')
     assert rows[0]["id"] == "i1"
     rows = rank.parse_llm_json('<think>maybe {"results": []}?</think>{"results":[{"id":"i2","sig":5}]}')

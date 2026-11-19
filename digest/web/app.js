@@ -98,9 +98,9 @@
   const KEY = "aidigest.prefs.v1", THEME_KEY = "aidigest.theme", VISIT_KEY = "aidigest.visit";
   const IMPACT_SHOWN = 6;
   const INTRO = {
-    week: "The best items of the last 7 days for the interests you picked, refreshed every Monday and Thursday. NEW marks what arrived since your last visit.",
+    week: "The best items of the last 7 days for the interests you picked, refreshed every Monday and Thursday. Items marked New arrived since your last visit.",
     hot: "Exceptional attention right now (1,000+ GitHub stars, 500+ Hacker News points or picked by 2+ newsletters), then recent journal papers that are already widely cited.",
-    impact: "Landmark papers: the most-cited journal articles of recent years in each area, plus every MUST READ that turned out hot. Kept permanently.",
+    impact: "Landmark papers: the most-cited journal articles of recent years in each area, plus every must read that turned out hot. Kept permanently.",
     search: "Search everything in the digest, including the High impact papers.",
   };
   const OLD_TABS = { today: "week", rising: "hot" };   // bookmarks from before the weekly digest
@@ -158,8 +158,8 @@
   pool.sources.forEach((s) => { srcOf[s.id] = s; });
   pool.areas.forEach((a) => { areaName[a.id] = a.name; });
   pool.types.forEach((t) => { typeLabel[t.id] = t.label; });
-  const typeColor = (k) => "var(--t-" + k + ", var(--mut))";
-  const SHORT = { research: "Research", blog: "Blog", newsletter: "Newsletter", magazine: "News", community: "Community", repo: "Repo" };
+  const SHORT = { research: "Paper", blog: "Blog", newsletter: "Newsletter", magazine: "News", community: "Community", repo: "Repo" };
+  const DAY = 86400000;
 
   // small line icons (24x24, stroked with the current text colour)
   const ICONS = {
@@ -169,17 +169,12 @@
     magazine: "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4",
     community: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
     repo: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
-    sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
-    layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
-    rss: "M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14M6 18h.01",
+    moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z",
+    contrast: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 18a6 6 0 0 0 0-12z",
     sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
     flame: "M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 1-3 .5 1.5 1.5 2 2 2 0-3-1-5 1-8z",
     trophy: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4",
     search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
-    bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
-    chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
-    scale: "M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z",
-    book: "M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5",
   };
   function icon(name, cls) {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -187,19 +182,18 @@
     s.setAttribute("class", "ico" + (cls ? " " + cls : ""));
     s.setAttribute("aria-hidden", "true");
     const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    p.setAttribute("d", ICONS[name] || ICONS.sparkle);
+    p.setAttribute("d", ICONS[name] || "");
     s.appendChild(p);
     return s;
   }
 
   // ---------- left column ----------
-  function option(label, pressed, count, onClick, color, ic) {
+  function option(label, pressed, count, onClick, ic) {
     const b = el("button", "opt");
     b.type = "button";
     b.setAttribute("aria-pressed", pressed ? "true" : "false");
     b.appendChild(el("span", "box"));
-    if (ic) { const i = icon(ic); i.style.color = color; b.appendChild(i); }
-    else if (color) { const d = el("span", "dot"); d.style.background = color; b.appendChild(d); }
+    if (ic) b.appendChild(icon(ic));
     b.appendChild(el("span", "lbl", label));
     if (count != null) b.appendChild(el("span", "n", String(count)));
     b.addEventListener("click", onClick);
@@ -224,7 +218,7 @@
     types.replaceChildren();
     for (const t of pool.types) {
       const n = pool.items.filter((it) => it.k === t.id).length;
-      types.appendChild(option(t.label, prefs.types.indexOf(t.id) >= 0, n, () => { toggle(prefs.types, t.id); changed(); }, typeColor(t.id), t.id));
+      types.appendChild(option(t.label, prefs.types.indexOf(t.id) >= 0, n, () => { toggle(prefs.types, t.id); changed(); }, t.id));
     }
     // sources grouped by post type, each group collapsible
     const box = $("sources");
@@ -239,8 +233,7 @@
       g.dataset.type = t.id;
       g.open = !!open[t.id];
       const sum = el("summary");
-      const d = el("span", "dot"); d.style.background = typeColor(t.id);
-      sum.append(d, el("span", null, t.label + " (" + srcs.filter((s) => prefs.sources.indexOf(s.id) >= 0).length + "/" + srcs.length + ")"));
+      sum.append(el("span", null, t.label + " (" + srcs.filter((s) => prefs.sources.indexOf(s.id) >= 0).length + "/" + srcs.length + ")"));
       g.appendChild(sum);
       const chips = el("div", "chips");
       for (const s of srcs) {
@@ -282,6 +275,7 @@
   function topAreas(rel) {
     return Object.keys(rel || {}).filter((k) => rel[k] >= 80).sort((p, q) => rel[q] - rel[p]).slice(0, 3);
   }
+  function cite(parts) { return el("span", "cite", parts.filter(Boolean).join(" · ")); }
   function badge(text, cls, ic) {
     const b = el("span", "badge" + (cls ? " " + cls : ""), text);
     if (ic) b.prepend(icon(ic));
@@ -292,14 +286,10 @@
     const it = x.it;
     const root = el("article", "card" + (x.must ? " must" : ""));
     const r1 = el("div", "row1");
-    if (isNew(it, since)) r1.appendChild(badge("NEW", "new"));
-    if (x.must) r1.appendChild(badge("MUST READ", null, "bolt"));
-    if (it.hot) r1.appendChild(badge("HOT", "hot", "flame"));
-    const kind = el("span", "kind", SHORT[it.k] || it.k);
-    kind.prepend(icon(it.k));
-    kind.style.setProperty("--c", typeColor(it.k));
-    r1.append(kind, el("span", null, it.v || (srcOf[it.s] || {}).name || it.s), el("span", null, "·"), el("span", null, fmtAge(it)),
-      el("span", "spacer"));
+    if (isNew(it, since)) r1.appendChild(badge("New", "new"));
+    if (x.must) r1.appendChild(badge("Must read", "must"));
+    if (it.hot) r1.appendChild(badge("Hot", "hot", "flame"));
+    r1.append(cite([SHORT[it.k] || it.k, it.v || (srcOf[it.s] || {}).name || it.s, fmtAge(it)]), el("span", "spacer"));
     if (it.sig != null) {
       const sc = el("span", "score");
       sc.title = "LLM significance score";
@@ -316,9 +306,9 @@
     const foot = el("div", "foot");
     areaTags(foot, topAreas(it.rel));
     const sg = it.sg || {}, bits = [];
-    if (sg.up) bits.push("▲ " + fmtNum(sg.up) + " on HF");
+    if (sg.up) bits.push(fmtNum(sg.up) + " HF upvotes");
     if (sg.hn) bits.push(fmtNum(sg.hn) + " HN points");
-    if (sg.st) bits.push("★ " + fmtNum(sg.st));
+    if (sg.st) bits.push(fmtNum(sg.st) + " stars");
     if (sg.men && sg.men.length) bits.push("in " + sg.men.length + " newsletter" + (sg.men.length > 1 ? "s" : ""));
     if (sg.cit) bits.push("cited " + fmtNum(sg.cit) + "×");
     if (bits.length) { foot.appendChild(el("span", "spacer")); foot.appendChild(el("span", "sig", bits.join(" · "))); }
@@ -327,15 +317,13 @@
   }
 
   function markCard(m, rank) {
-    const root = el("article", "card mark");
+    const root = el("article", "card mark" + (m.via === "breakthrough" ? " must" : ""));
     const r1 = el("div", "row1");
-    if (rank != null && rank < 3 && m.via !== "breakthrough") r1.appendChild(el("span", "rank", "#" + (rank + 1)));
-    r1.appendChild(m.via === "fast" ? badge("FAST-CITED", "hot", "flame")
-      : badge(m.via === "breakthrough" ? "BREAKTHROUGH" : "HIGH IMPACT", "gold", m.via === "breakthrough" ? "bolt" : "trophy"));
+    if (rank != null && rank < 3 && m.via !== "breakthrough") r1.appendChild(el("span", "rank", String(rank + 1)));
+    r1.appendChild(m.via === "fast" ? badge("Fast-cited", "hot", "flame")
+      : m.via === "breakthrough" ? badge("Breakthrough", "must") : badge("High impact", null, "trophy"));
     const where = m.via === "breakthrough" ? ((srcOf[m.s] || {}).name || "") : m.v;
-    if (where) r1.appendChild(el("span", null, where));
-    if (m.y) r1.append(el("span", null, "·"), el("span", null, String(m.y)));
-    r1.appendChild(el("span", "spacer"));
+    r1.append(cite([where, m.y && String(m.y)]), el("span", "spacer"));
     if (m.cit) r1.appendChild(el("span", "score", fmtNum(m.cit) + " citations"));
     else if (m.sig != null) r1.appendChild(el("span", "score", m.sig + "/10"));
     root.append(r1, titleLink(m.t, m.u));
@@ -349,27 +337,25 @@
 
   // ---------- middle column ----------
   function empty(list, msg) { list.appendChild(el("div", "empty", msg)); }
-  function section(list, ic, title, note) {
+  function section(list, title, note) {
     const h = el("div", "sec");
-    const h2 = el("h2", null, " " + title);
-    h2.prepend(icon(ic));
-    h.append(h2, el("span", null, note));
+    h.append(el("h2", null, title), el("span", null, note));
     list.appendChild(h);
   }
 
   function renderHot(list) {
     const now = Date.now();
     const hot = rankHot(pool.items, prefs, now), fast = rankCited(pool.cited, prefs);
-    if (!hot.length && !fast.length) return empty(list, "Nothing exceptional for your interests right now.");
-    section(list, "flame", "Hot this week", hot.length ? hot.length + " items" : "nothing yet");
+    if (!hot.length && !fast.length) return empty(list, "Nothing exceptional for your interests right now");
+    section(list, "Hot this week", hot.length ? hot.length + (hot.length === 1 ? " item" : " items") : "nothing yet");
     for (const x of hot) list.appendChild(card(x));
-    section(list, "trophy", "Fast-cited papers", "published in the last 3 months, 25+ citations");
-    if (!fast.length) empty(list, "No fast-cited papers for your interests yet.");
+    section(list, "Fast-cited papers", "published in the last 3 months, 25+ citations");
+    if (!fast.length) empty(list, "No fast-cited papers for your interests yet");
     for (const p of fast) list.appendChild(markCard(Object.assign({ via: "fast" }, p)));
   }
 
   function renderImpact(list) {
-    if (!marks.length) return empty(list, "High-impact papers appear after the first weekly refresh.");
+    if (!marks.length) return empty(list, "High-impact papers appear after the first weekly refresh");
     // your interests first, then every other area: this tab is not filtered by interest
     const order = pool.areas.filter((a) => prefs.areas.indexOf(a.id) >= 0)
       .concat(pool.areas.filter((a) => prefs.areas.indexOf(a.id) < 0));
@@ -386,9 +372,7 @@
       const h = el("div", "sec");
       h.id = "sec-" + g.a.id;
       h.style.scrollMarginTop = "86px";
-      const h2 = el("h2", null, " " + g.a.name);
-      h2.prepend(icon("trophy"));
-      h.append(h2, el("span", null, g.rows.length + " papers"));
+      h.append(el("h2", null, g.a.name), el("span", null, g.rows.length + " papers"));
       list.appendChild(h);
       const all = expanded[g.a.id];
       const cited = g.rows.filter((m) => m.via !== "breakthrough");
@@ -414,15 +398,15 @@
       const rows = search(pool.items, prefs, q, now);
       const s = q.trim().toLowerCase();
       const hits = s ? marks.filter((m) => (m.t + " " + (m.sn || "")).toLowerCase().indexOf(s) >= 0) : [];
-      if (!rows.length && !hits.length) return empty(list, s ? "No matches." : "Type to search the last 10 days and the High impact papers.");
+      if (!rows.length && !hits.length) return empty(list, s ? "No matches" : "Type to search the last 10 days and the High impact papers");
       for (const x of rows) list.appendChild(card(x));
       for (const m of hits) list.appendChild(markCard(m));
       return;
     }
-    if (!prefs.areas.length) return empty(list, "Pick at least one topic or field under “Your interests” to see your digest.");
+    if (!prefs.areas.length) return empty(list, "Pick at least one topic or field under “Your interests” to see your digest");
     if (tab === "hot") return renderHot(list);
     const rows = rankWeek(pool.items, prefs, now);
-    if (!rows.length) return empty(list, "Nothing matched your interests this week.");
+    if (!rows.length) return empty(list, "Nothing matched your interests this week");
     for (const x of rows) list.appendChild(card(x));
   }
 
@@ -431,14 +415,16 @@
     const ol = $("mustList");
     ol.replaceChildren();
     const musts = prefs.areas.length ? rankWeek(pool.items, prefs, Date.now()).filter((x) => x.must) : [];
-    if (!musts.length) ol.appendChild(el("li", null, "No must reads for your interests this week."));
+    if (!musts.length) ol.appendChild(el("li", "none", "No must reads for your interests this week"));
     for (const x of musts) {
       const li = el("li");
       const a = el("a", null, x.it.t);
       a.href = safeUrl(x.it.u);
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      li.append(a, el("small", null, ((srcOf[x.it.s] || {}).name || x.it.s) + (x.it.sig != null ? " · " + x.it.sig + "/10" : "")));
+      const sm = el("small");
+      sm.appendChild(cite([x.it.v || (srcOf[x.it.s] || {}).name || x.it.s, x.it.sig != null && x.it.sig + "/10"]));
+      li.append(a, sm);
       ol.appendChild(li);
     }
     const stats = $("stats");
@@ -447,10 +433,9 @@
     counts.push({ t: { id: "impact", label: "High impact" }, n: marks.length });
     const max = Math.max(1, ...counts.map((c) => c.n));
     for (const c of counts) {
-      const row = el("div", "bar");
+      const row = el("div", "bar" + (c.t.id === "research" ? " lead" : ""));
       const track = el("span", "track"), fill = el("i");
       fill.style.width = (100 * c.n / max) + "%";
-      fill.style.background = c.t.id === "impact" ? "var(--gold)" : typeColor(c.t.id);
       track.appendChild(fill);
       row.append(el("span", null, c.t.label), track, el("span", "v", String(c.n)));
       stats.appendChild(row);
@@ -458,9 +443,7 @@
   }
 
   function renderHeader() {
-    const t = new Date(pool.generated);
-    $("sub").textContent = "Updated " + t.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + " · " +
-      pool.items.length + " items from the last 10 days · " + marks.length + " high-impact papers";
+    $("sub").textContent = pool.items.length + " items from the last 10 days · " + marks.length + " high-impact papers";
     const b = $("banner");
     b.replaceChildren();
     const f = pool.flags || {};
@@ -475,30 +458,46 @@
   function applyTheme(t) {
     if (t === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = t;
-    $("themeBtn").textContent = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" }[t];
+    const [ic, label] = { auto: ["contrast", "Auto"], light: ["sun", "Light"], dark: ["moon", "Dark"] }[t];
+    $("themeBtn").replaceChildren(icon(ic), document.createTextNode(label));
+  }
+
+  // "9–15 November 2026": the 7 days that end on the build date
+  function weekTitle(endMs) {
+    const end = new Date(endMs), start = new Date(endMs - (WEEK_DAYS - 1) * DAY);
+    const dm = { day: "numeric", month: "long" };
+    const from = start.getMonth() === end.getMonth() ? String(start.getDate()) : start.toLocaleDateString("en-GB", dm);
+    return "Week of " + from + "–" + end.toLocaleDateString("en-GB", dm) + " " + end.getFullYear();
+  }
+  function nextRun(fromMs) {   // the build runs on Monday and Thursday at 00:00 UTC
+    const d = new Date(fromMs);
+    d.setUTCHours(0, 0, 0, 0);
+    do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() !== 1 && d.getUTCDay() !== 4);
+    return d;
   }
 
   function renderHero() {
-    const now = new Date(), h = now.getHours();
-    $("greet").textContent = (h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") +
-      " — here's your AI reading";
-    $("hdate").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const week = prefs.areas.length ? rankWeek(pool.items, prefs, now.getTime()) : [];
+    const gen = Date.parse(pool.generated), now = Date.now();
+    const when = { weekday: "short", day: "numeric", month: "short" };
+    $("greet").textContent = weekTitle(gen);
+    $("hdate").textContent = "Updated " + new Date(gen).toLocaleString("en-GB", { ...when, hour: "2-digit", minute: "2-digit" }) +
+      " · next update " + nextRun(gen).toLocaleDateString("en-GB", when);
+    const week = prefs.areas.length ? rankWeek(pool.items, prefs, now) : [];
     const fresh = since != null ? week.filter((x) => isNew(x.it, since)).length
-      : pool.items.filter((it) => ageDays(it, now.getTime()) <= 1).length;
-    const stats = [
-      ["sun", fresh, since != null ? "new for you since your last visit" : "new in the last day", "var(--acc)"],
-      ["bolt", week.filter((x) => x.must).length, "must reads for you", "var(--must)"],
-      ["trophy", marks.length, "high-impact papers", "var(--gold)"],
-      ["rss", pool.sources.length, "sources", "var(--t-blog)"],
+      : pool.items.filter((it) => ageDays(it, now) <= 1).length;
+    const mustN = week.filter((x) => x.must).length;   // the red pencil only when there is something to read
+    const figs = [
+      [week.length, "Picked for you"],
+      [mustN, "Must reads", mustN ? "lead" : null],
+      [fresh, since != null ? "New since your last visit" : "New in the last day"],
+      [marks.length, "High-impact papers"],
     ];
     const box = $("hstats");
     box.replaceChildren();
-    for (const [ic, n, label, c] of stats) {
-      const s = el("span", "hstat");
-      s.style.setProperty("--c", c);
-      s.append(icon(ic), el("b", null, String(n)), document.createTextNode(label));
-      box.appendChild(s);
+    for (const [n, label, cls] of figs) {
+      const d = el("div", cls);
+      d.append(el("dt", null, label), el("dd", null, String(n)));
+      box.appendChild(d);
     }
   }
 

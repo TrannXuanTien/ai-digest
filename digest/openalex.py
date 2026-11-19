@@ -45,6 +45,12 @@ def abstract(inverted):
     return " ".join(w for _, w in sorted(pos))
 
 
+def venue(name):
+    """Some sources are named twice, like 'Physical review. D/Physical review. D.'"""
+    parts = [p.strip() for p in (name or "").split("/")]
+    return parts[0] if len(parts) == 2 and parts[0].rstrip(".") == parts[1].rstrip(".") else (name or "")
+
+
 def paper(w):
     """A work as a plain dict: id, title, url, date, year, venue, abstract, cit."""
     url = w.get("doi") or w.get("id") or ""
@@ -52,7 +58,7 @@ def paper(w):
     return {
         "id": item_key(url), "title": strip_html(w.get("title") or ""), "url": url,
         "date": parse_date(w.get("publication_date")), "year": w.get("publication_year"),
-        "venue": src.get("display_name") or "", "abstract": strip_html(abstract(w.get("abstract_inverted_index"))),
+        "venue": venue(src.get("display_name")), "abstract": strip_html(abstract(w.get("abstract_inverted_index"))),
         "cit": int(w.get("cited_by_count") or 0),
     }
 

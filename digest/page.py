@@ -61,6 +61,7 @@ def write(docs, items, marks, cited, sources, areas, flags, now):
     html = html.replace("__POOL_JSON__", inline_json(pool))
     (docs / "index.html").write_text(html, encoding="utf-8")
     shutil.copy(WEB / "app.js", docs / "app.js")
+    shutil.copytree(WEB / "fonts", docs / "fonts", dirs_exist_ok=True)   # self-hosted: the page loads nothing from outside
     # keep the site out of search engines and stop it leaking referrers
     (docs / "_headers").write_text(
         "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n"
