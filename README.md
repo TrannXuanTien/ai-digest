@@ -1,6 +1,6 @@
 # AI Reading Digest (v2)
 
-A private page of the AI papers and posts most relevant to you: a rolling **This week** list, rebuilt every Monday and Thursday at 07:00 Vietnam time. Each run:
+A public page of the AI papers and posts most relevant to you: a rolling **This week** list, rebuilt every Monday and Thursday at 07:00 Vietnam time. Each run:
 
 1. **Finds** new items: published articles from journals (RSS, or [OpenAlex](https://openalex.org) by ISSN for journals without a usable feed), a search of every core journal in OpenAlex's AI subfields, Hacker News, GitHub, and RSS feeds from blogs, newsletters and magazines. arXiv and Hugging Face Daily Papers are switched off (`"enabled": false` in `feeds.json`): they are preprints. Feeds and public APIs only: no page scraping, no PDF downloads.
 2. **Reads** the title and abstract of each new item and turns it into an embedding (FPT `multilingual-e5-large`), then scores it 0-100 against each area on a fixed scale: 9 AI topics (LLM, Agents, RAG, ...) and 10 application fields (Health, Manufacturing, Robotics, ...). A field only counts when the item is also about AI. Items below 60 are dropped.
@@ -40,7 +40,7 @@ python -m http.server -d docs    # open http://localhost:8000
 ```
 
 ### 3. GitHub
-Create a **private** repo and push this folder. Then **Settings -> Secrets and variables -> Actions**:
+Create a repo (private or public: no secrets live in it) and push this folder. Then **Settings -> Secrets and variables -> Actions**:
 - Secret `FPT_API_KEY`
 - Secret `OPENALEX_API_KEY`: free at https://openalex.org/settings/api. Without it, requests share a $0.10/day budget with everyone on the runner's IP address; the digest needs about $0.005/day.
 - Secret `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard -> My Profile -> API Tokens -> Create Token -> template *Edit Cloudflare Workers*)
@@ -49,9 +49,11 @@ Create a **private** repo and push this folder. Then **Settings -> Secrets and v
 ### 4. First deploy (once)
 Cloudflare Pages is now part of Workers. From a terminal: `npx wrangler login`, then `python build.py` and `npx wrangler deploy`. The first deploy asks you to register a workers.dev subdomain; the site is then at `ai-digest.<subdomain>.workers.dev`.
 
-### 5. Make it private for you and your friends (Cloudflare Access)
-Dashboard -> Zero Trust -> Access -> Applications -> *Add an application* -> Self-hosted:
-- Easiest: Workers & Pages -> *ai-digest* -> Settings -> Domains & Routes -> `workers.dev` -> **Enable Cloudflare Access**, then edit the policy it creates. Also turn **Preview URLs** off on the same page so older versions are not public.
+### 5. Optional: put a login in front of it (Cloudflare Access)
+The live site is **public**: anyone with the link can read it, and there is no login. That is deliberate: the page shows only public papers and posts with the LLM's notes, and no secrets. Preview URLs are off (`"preview_urls": false` in `wrangler.jsonc`), so older versions are not reachable.
+
+To limit it to you and your friends instead, add Cloudflare Access. Dashboard -> Zero Trust -> Access -> Applications -> *Add an application* -> Self-hosted:
+- Easiest: Workers & Pages -> *ai-digest* -> Settings -> Domains & Routes -> `workers.dev` -> **Enable Cloudflare Access**, then edit the policy it creates.
 - Policy: **Allow**, include **Emails** and list you and your friends.
 - Login method: One-time PIN (a code is emailed) or Google.
 
